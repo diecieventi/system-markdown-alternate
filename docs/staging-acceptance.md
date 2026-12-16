@@ -192,6 +192,24 @@ repository.
 
 ## Latest full pass
 
+- **2026-12-16 — System Markdown Alternate 0.53.2 — compatibility: WordPress 7.2 and PHP 8.5**
+
+  `0.53.2` changes no runtime code, so the checks ran against the `0.53.1`
+  code already installed (staging) and a package built from `main` (local).
+
+  | Platform | Scope | Result |
+  |---|---|---|
+  | `sma.instawp.co`, WordPress 7.2, PHP 8.4, plugin `0.53.1` | Read-only HTTP matrix: canonical HTML with `Vary` and both alternates, negotiation, `?format=markdown`, `406`, wildcard → HTML, `.md` headers, `ETag` and `304`, `HEAD` without body, conditional `POST` → `200`, feed and embed never negotiate, `.md` and `?format=markdown` byte-identical, password post → `404` | passed (26/26) |
+  | `sma-bricks.instawp.co`, WordPress 7.2, PHP 8.4, plugin `0.53.1` | The same matrix, plus Bricks pages and the "Render with WordPress" fixture serving a real `.md` with no image placeholder | passed (25/25) |
+  | Local Docker, WordPress 7.2, PHP 8.5.13, Apache | The same matrix on fresh fixtures (table with a colspan, fenced code holding a backtick fence, shortcode in code, `md-exclude`, excluded shortcode, `dl`, stray `</div>`, named empty anchor, embed with caption, synced pattern, extra meta field, post format, `<!--nextpage-->`); settings page load and save; post editor; Site Health; hit counter; LiteSpeed `.htaccess` sync; deactivate/activate | passed (26/26); debug log empty after it was shown to capture a deliberate `E_USER_DEPRECATED` |
+  | Same Docker install, upgraded `0.53.1` → `0.53.2` with the release package | Re-saved plain page, its `Last-Modified` taken on `0.53.1` (control: that `If-Modified-Since` → `304`), then the **first** request after the upgrade with the same header | passed — `200` with the body and no `Last-Modified`; `sysmda_version` read `0.53.2` afterwards |
+  | Docker, WordPress 7.2, PHP 8.5.13, with ACF 6.8.13.1 and GenerateBlocks 2.5.2 active | ACF subtitle (escaped) and a WYSIWYG extra field in the `.md`; the `{{sysmda_md_url}}` dynamic tag in HTML and `.md`; settings page with the ACF section; post editor; Site Health | passed; debug log free of plugin entries (only a database-connect warning from container start-up), and shown to capture a probe |
+
+  Not covered: PHP 8.5 on a real host (InstaWP does not offer it yet); the
+  Bricks adapter on PHP 8.5 (Bricks is commercial, so it ran on the Bricks
+  staging under PHP 8.4 only); and any write to the staging sites — no
+  connector was available, so nothing was installed there.
+
 - **2026-09-14 — System Markdown Alternate 0.53.1 — targeted: the first request after an upgrade**
 
   Platform: `sma.instawp.co`, WordPress 7.1, PHP 8.4.20, GeneratePress 3.6.1,

@@ -2,9 +2,9 @@
 Contributors: system4pc
 Tags: markdown, ai, llm, content negotiation, content discovery
 Requires at least: 6.1
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.53.1
+Stable tag: 0.53.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -165,6 +165,10 @@ Paul Wong-Gibbs (@djpaul) [reports on the support forum](https://wordpress.org/s
 
 The forum post has the exact rule as they configured it. It has not been tested by the maintainer, so try it on a staging site first. Requests with several media types or a `q` value do not match the rule and reach WordPress as before. The [troubleshooting guide](https://diecieventi.github.io/system-markdown-alternate/troubleshooting/negotiation-returns-html/) explains the limits, and a message you can send to your host's support.
 
+= A cache-checking plugin warns about `Vary: Accept`. Is something wrong? =
+
+No. Some cache diagnostic tools — the *Check Caching* page of Proxy Cache Purge, for example — flag `Vary: Accept` as a possible cause of cache fragmentation. On your site that header comes from this plugin, on purpose: a post's permalink can return HTML or Markdown depending on the `Accept` header, and `Vary: Accept` is how a cache is told to keep the two apart. The cost is real but small: a cache that honours it may keep a separate copy of the page for each distinct `Accept` value that browsers send, which is typically a handful. The header is only sent on the URLs of posts and pages that can return Markdown; archives, the blog index and other listings never carry it. If your cache ignores `Vary` instead, see the entry about CDNs above.
+
 = How do I check my cache is not mixing HTML and Markdown? =
 
 Send three requests to the same permalink, in this order, and compare the `content-type` of each:
@@ -194,6 +198,12 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 
 == Changelog ==
 
+= 0.53.2 =
+
+* Tested with **WordPress 7.2** and **PHP 8.5**. No change to how the plugin works: the code is the same as 0.53.1.
+* New FAQ entries: running the plugin on **WP Engine** (with the redirect workaround a user shared on the support forum), and why a cache-checking plugin may warn about the `Vary: Accept` header.
+* The guide for "Markdown negotiation returns HTML" now covers nginx, Varnish, CDNs and Cloudflare, includes a message you can send to your host's support, and corrects two statements about caches that were too absolute.
+
 = 0.53.1 =
 
 * Fixed: right after the plugin was updated, the very first request for a page's Markdown could still tell a client that revalidates by date that its copy was current, so that client kept the version from before the update. `0.51.0` made an update count as a change, but only from the second request on; it now counts from the first. Nothing to do after updating.
@@ -204,14 +214,12 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 * **If you had it enabled, `/llms.txt` stops being served after this update.** Nothing else changes, and no other setting is affected. Should you still want that file, generate it with your SEO plugin or another dedicated one; nothing in this plugin interferes with it. The llms.txt tab is gone from the settings page, along with its five options — they are deleted with the plugin, as always.
 * Removed with it: the `sysmda_llms_txt_*` filters (`cache_ttl`, `enriched`, `lastmod`, `summary`, `key_content`, `max_posts`, `main_posts`, `footer`) and the conflict notice that warned about another plugin serving the same URL. Every other filter is unchanged.
 
-= 0.52.0 =
-
-* Fixed, on **Bricks** pages built from templates: editing a template that is itself used *inside* another template left the page's Markdown untouched — the old version kept being served for up to a day, and a client asking "has this changed?" was told it had not. Only templates referenced directly by the page were being watched; a template referenced by a template now counts the same way, however deep the chain goes.
-* Faster, invisibly: a `HEAD` request (a "just the headers, please" request, used by link checkers and monitoring tools) no longer builds the document the server is going to throw away, and the two checks that decide how a response may be cached are now computed once per request instead of twice. The Markdown itself, and every header, are byte-for-byte what they were.
-
 [View the full changelog](https://github.com/diecieventi/system-markdown-alternate/blob/main/CHANGELOG.md)
 
 == Upgrade Notice ==
+
+= 0.53.2 =
+Compatibility release: tested with WordPress 7.2 and PHP 8.5, plus new FAQ entries for WP Engine and cache-checking tools. No functional change and nothing to do after updating.
 
 = 0.53.1 =
 Recommended for every site. Completes the 0.51.0 fix: the first request after a plugin update no longer tells a client that revalidates by date that its old copy of the Markdown is still current. Nothing to do after updating.

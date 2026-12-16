@@ -11,8 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 7.4 = plugin minimum, 8.4 = production environment.
-        php: ['7.4', '8.4']
+        # 7.4 = plugin minimum, 8.4 = production environment, 8.5 = newest
+        # release the plugin is tested on. A new entry here is not a required
+        # check until its name ("PHP 8.5") is added to branch protection.
+        php: ['7.4', '8.4', '8.5']
     name: PHP ${{ matrix.php }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

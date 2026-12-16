@@ -89,6 +89,12 @@ This has not been tested by the plugin's maintainer, so check it on a staging si
 - **The rule must run before the cache**, and the redirect itself must not be cached and handed to visitors asking for the HTML page. Check both with the three requests above after enabling it.
 - **The home page is excluded.** If your front page is a static page with a Markdown version, a Markdown request on it is not redirected and behaves as it did before the rule.
 
+## A cache-checking tool warns about `Vary: Accept`
+
+Some cache diagnostic tools — the *Check Caching* page of Proxy Cache Purge, for example — flag `Vary: Accept` as a possible cause of cache fragmentation. On your site that header comes from this plugin, on purpose: it is how a cache is told that the permalink can return HTML or Markdown and must keep the two apart.
+
+The cost is real but small. A cache that honours `Vary` may keep a separate copy of the page for each distinct `Accept` value that browsers send — typically a handful. The header is only sent on the URLs of posts and pages that can return Markdown; archives, the blog index and other listings never carry it. Nothing needs changing — the warning only confirms that the plugin is sending the header.
+
 ## One thing that is not a fault
 
 A client sending `Accept: */*` — which is what `curl` and most HTTP libraries send unless told otherwise — gets HTML, deliberately. A wildcard is not a preference for Markdown, and treating it as one would flip the representation for a large amount of ordinary traffic. Ask for `text/markdown` explicitly, or use the `.md` URL.
