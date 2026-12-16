@@ -35,13 +35,13 @@ If `.htaccess` is not writable, the panel shows the block so you can paste it in
 
 ## What it does not do, and does not need to
 
-It does not protect against Markdown being served *to* a browser. That cannot happen regardless of this setting: negotiated Markdown responses are sent with `no-store`, so no cache keeps a copy to hand out later. That protection is unconditional and works on every server.
+Its purpose is not to stop Markdown being served *to* a browser. Negotiated Markdown responses are already sent with `no-store`, so a cache that honours that header never keeps a copy to hand out later, with or without this setting. The rule does close that door on a cache that would ignore `no-store` too, as a side effect: a request that bypasses the cache cannot leave anything in it.
 
-This rule is about the other direction only — making negotiation *work* on a host whose cache would otherwise answer first. Safety is already handled; this is about function.
+This rule is about the other direction — making negotiation *work* on a host whose cache would otherwise answer first.
 
 ## If you are not on LiteSpeed
 
-Nothing here applies, but the underlying situation can. Behind a CDN, either add `Accept` to the cache key for your post URLs, or add a rule bypassing the cache when `Accept` contains `text/markdown`.
+Nothing here applies, but the underlying situation can. On nginx, Varnish, a CDN or a host's own cache, the equivalent is a rule bypassing the cache when `Accept` contains `text/markdown`. Do not add the raw `Accept` header to the cache key instead: every distinct value would become its own cache entry.
 
 And the answer that works everywhere without configuration: **use the `.md` URL.** It is its own cache key, so no cache can confuse it with the HTML page.
 
