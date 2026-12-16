@@ -128,7 +128,7 @@ class BuilderCensus {
 			. " WHERE p.post_status = 'publish' AND p.post_type IN ( {$types_in} )"
 			. ' GROUP BY p.post_type, kind';
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only census with no core API to express it; the result is cached in a transient by breakdown(), and $sql is a placeholder-only template assembled from a class constant.
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only census with no core API to express it; the result is cached in a transient by breakdown(), and $sql is a placeholder-only template assembled from a class constant.
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
 
 		return self::tally( is_array( $rows ) ? $rows : array(), $post_types );

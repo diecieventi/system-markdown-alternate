@@ -225,19 +225,19 @@ Compatibility release: tested with WordPress 7.2 and PHP 8.5, plus new FAQ entri
 Recommended for every site. Completes the 0.51.0 fix: the first request after a plugin update no longer tells a client that revalidates by date that its old copy of the Markdown is still current. Nothing to do after updating.
 
 = 0.53.0 =
-The /llms.txt endpoint is removed. If you had it enabled it stops being served after this update — generate that file with your SEO plugin instead, or another dedicated one. Everything else is unchanged: the .md URLs, negotiation, discovery links and shortcodes all keep working exactly as before, and no other setting is touched.
+The /llms.txt endpoint is removed. If you had it enabled, it stops being served after this update: generate that file with your SEO plugin or another dedicated one instead. Everything else is unchanged — the .md URLs, negotiation, discovery links and shortcodes work exactly as before.
 
 = 0.52.0 =
 Recommended for sites building pages with Bricks templates: a page whose template references another template now picks up edits to that inner template immediately, instead of serving the previous Markdown for up to a day. Nothing to do after updating.
 
 = 0.51.0 =
-Recommended for every site. A plugin update now correctly invalidates cached Markdown for clients that revalidate by date, and the Last-Modified header is no longer sent when the plugin cannot back it — which stops a web server or CDN in front of WordPress from answering a revalidation with an outdated copy on its own.
+Recommended for every site. A plugin update now correctly invalidates cached Markdown for clients that revalidate by date, and Last-Modified is no longer sent when the plugin cannot back it, so a server or CDN in front of WordPress cannot answer a revalidation with an outdated copy.
 
 = 0.50.1 =
-Recommended for every site. A password on a synced pattern no longer leaks that pattern's text into the Markdown of the posts using it. Also fixes relative links carrying ../ inside a query or fragment, and definition lists whose pairs are wrapped in div elements (previously dropped from the output entirely).
+Recommended for every site. A password on a synced pattern no longer leaks its text into the Markdown of the posts using it. Also fixes relative links with ../ inside a query or fragment, and definition lists whose pairs are wrapped in div elements (previously dropped).
 
 = 0.50.0 =
-/llms.txt now ships OFF on new installations. Existing sites keep whatever they have saved, so nothing changes for them. Only a site that never saved the settings page is affected — and it only notices if its content types come from the sysmda_markdown_supported_post_types filter; one tick in Settings - Markdown Alternate - llms.txt restores the endpoint.
+/llms.txt now ships OFF on new installations; existing sites keep their saved settings. Only a site that never saved the settings page and gets its content types from the sysmda_markdown_supported_post_types filter is affected: one tick in Settings - Markdown Alternate - llms.txt restores it.
 
 = 0.8.0 =
 The GenerateBlocks Dynamic Tag is now always available when GenerateBlocks is active; the enable/disable toggle was removed. No action required.
