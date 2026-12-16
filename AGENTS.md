@@ -1663,13 +1663,19 @@ decisions*; this section is only about where the open work is written down.
   2026 after the `0.30.0` FAQ claimed "no CDN configuration required" and a
   review correctly called it out): it is one-directional. It stops the Markdown
   variant from being *stored* and later handed to a browser — the harmful
-  direction — and that protection is genuinely server-agnostic. It does nothing
+  direction — and that protection is server-agnostic **on any cache that
+  honours `no-store`**, which is the standard and not a guarantee: a cache
+  ignoring both `Vary` and `no-store` would store the Markdown anyway (reported
+  on WP Engine in December 2026, not reproduced), and there a cache bypass is
+  the answer for safety as well as function. It does nothing
   about the reverse: when a URL-keyed cache already holds the HTML for the
   permalink, the Markdown request is answered at the edge and PHP never runs, so
   no header the plugin sends can matter and the client gets HTML. Making
   negotiation *work* on such a host needs a cache bypass (the opt-in `.htaccess`
   rules on LiteSpeed, a cache rule elsewhere) or a cache that honours `Vary`.
-  Safety is unconditional; functioning negotiation on a shared URL is not. Any
+  Safety holds wherever `no-store` is honoured; functioning negotiation on a
+  shared URL needs more than that. And never tell users to add the raw
+  `Accept` to a cache key — the `0.30.0` argument below applies. Any
   user-facing text about caches must keep the two apart, and the `.md` URL is the
   answer that never depends on the host.
 - **Purge the LiteSpeed cache on plugin activation and deactivation** (decided):

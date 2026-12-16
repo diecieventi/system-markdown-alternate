@@ -30,13 +30,22 @@ curl -sI https://example.com/my-post.md
 
 Look for a cache-status header in the response (`x-litespeed-cache`, `x-cache`, `cf-cache-status`, `x-runcache-status`). A hit on the second request is the confirmation.
 
-Then run the first request once more. It must still be `text/html`. If it now comes back as Markdown, you are in the more serious case described next.
+### Checking the other direction
+
+The sequence above cannot show the more serious case described next, because the HTML is already cached before Markdown is asked for. To test it, use a post that is not in the cache yet (or purge it first), and ask for Markdown **first**, then for the page. Use `GET` requests here rather than `-I`, so the cache sees exactly what a visitor would send:
+
+```
+curl -s -D - -o /dev/null -H 'Accept: text/markdown' https://example.com/my-post/
+curl -s -D - -o /dev/null https://example.com/my-post/
+```
+
+The second must be `text/html`. If it comes back as Markdown, the cache stored the Markdown response and is handing it to everyone.
 
 ## What is and is not at risk
 
 Worth being precise, because the two directions are not equally serious.
 
-**Markdown served to a browser: prevented on any cache that follows the standard.** Negotiated Markdown responses are sent with `Cache-Control: no-cache, no-store, must-revalidate, private`, so a cache that honours `no-store` never keeps a copy to hand out later. That needs no configuration. It does depend on the cache obeying the header: one that ignores `Vary` *and* `no-store` could store the Markdown and serve it to the next visitor. If the repeated first request above returned Markdown, that is what happened. Purge the cache, then apply one of the fixes below — a bypass removes the problem entirely, because the Markdown request never reaches the cache.
+**Markdown served to a browser: prevented on any cache that follows the standard.** Negotiated Markdown responses are sent with `Cache-Control: no-cache, no-store, must-revalidate, private`, so a cache that honours `no-store` never keeps a copy to hand out later. That needs no configuration. It does depend on the cache obeying the header: one that ignores `Vary` *and* `no-store` could store the Markdown and serve it to the next visitor. If the check in [the other direction](#checking-the-other-direction) returned Markdown for the page, that is what happened. Purge the cache, then apply one of the fixes below — a bypass removes the problem entirely, because the Markdown request never reaches the cache.
 
 **HTML served to an agent: what you are most likely seeing.** The cache already holds the HTML for that URL and answers from it, so no header the plugin sends can matter — PHP is never reached. The result is a client that asked for Markdown getting HTML: unhelpful, but not harmful.
 
