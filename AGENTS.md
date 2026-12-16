@@ -1915,6 +1915,13 @@ decisions*; this section is only about where the open work is written down.
     dead weight.
   - On every release: add the entry to **both** files, then drop the
     now-fourth-oldest entry from `readme.txt`.
+  - **Every `Upgrade Notice` entry stays within 300 characters**: the
+    wordpress.org Plugin Check flags each longer one (`upgrade_notice_limit`),
+    old entries included. CI does not catch it — its PHPCS runs the WordPress
+    Coding Standards, not Plugin Check's own rules — so run Plugin Check
+    (`wp plugin check system-markdown-alternate` on any install with the
+    `plugin-check` plugin) against the built zip before tagging. Four entries
+    over the limit went unnoticed from `0.50.0` to `0.53.2` that way.
   - **`bin/release-tag.sh` parses `CHANGELOG.md`**, not `readme.txt`, for both
     the version list and the tag notes. It used to read `readme.txt` and gate on
     finding the literal `0.17.1`; trimming that file left no such heading, so the
