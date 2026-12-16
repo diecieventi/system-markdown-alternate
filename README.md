@@ -212,7 +212,7 @@ crawlers that cannot pin a version, the hooks by code that can.
 │   └── page-builders-plan.md
 ├── documentation/                ← user documentation site (Astro Starlight, not shipped)
 ├── LICENSE                       ← GPL-2.0
-├── .github/workflows/ci.yml      ← CI: php -l + tests on PHP 7.4/8.4
+├── .github/workflows/ci.yml      ← CI: php -l + tests on PHP 7.4/8.4/8.5
 ├── .wordpress-org/               ← wordpress.org listing assets (icon, banners, Playground preview blueprint)
 ├── bin/build.sh                  ← builds DIST/system-markdown-alternate.zip
 ├── DIST/                         ← build output of bin/build.sh (not versioned)

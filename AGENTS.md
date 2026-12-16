@@ -75,7 +75,7 @@ risk, stay extensible via filters.
 ## Commands
 
 ```bash
-# Pure-logic tests (no WP/PHPUnit; CI runs them on PHP 7.4 and 8.4)
+# Pure-logic tests (no WP/PHPUnit; CI runs them on PHP 7.4, 8.4 and 8.5)
 # The Markdown conversion tests need vendor/ (they exercise the real library);
 # without it they skip themselves with a notice, so run `composer install` first.
 php system-markdown-alternate/tests/run-tests.php
@@ -1945,7 +1945,10 @@ decisions*; this section is only about where the open work is written down.
      branch first. PHPCS blocks on **errors** only; warnings stay annotations
      (see "Code conventions"). Adding a job to `ci.yml` does NOT make it
      blocking: the check name has to be added to the required list in
-     Settings → Branches as well.
+     Settings → Branches as well. `ci.yml` also runs a `PHP 8.5` job
+     (`0.53.2`); it gates nothing until the maintainer adds that name to the
+     required list, and dropping `8.4` from the matrix instead would leave the
+     required `PHP 8.4` check pending forever and block every PR.
   If `main` moves while a PR is open, rebase the branch on `origin/main` and
   push with `--force-with-lease`. The user still syncs their Mac with a single
   `git pull origin main`, unchanged.
@@ -2089,8 +2092,16 @@ page-builder content — the general one has none at all, so a builder change
 cannot be exercised there. Run the matrix before a release or after changing
 those integration surfaces. The latest full pass was `0.45.0` on 20 August 2026,
 across both: WordPress 7.1 / PHP 8.4.7 on the Bricks environment and WordPress
-7.1 / PHP 8.4.20 on the release one. It complements rather than replaces the
-pure suite. Use the safe update/rollback procedure and remove transferred
+7.1 / PHP 8.4.20 on the release one. Both run **WordPress 7.2 / PHP 8.4** since
+December 2026; InstaWP does not offer PHP 8.5 yet, so a PHP 8.5 check runs on a
+local Docker install (official `wordpress:<wp>-php8.5-apache` image, `WP_DEBUG`
+enabled through `WORDPRESS_DEBUG` — a `define()` in `WORDPRESS_CONFIG_EXTRA`
+comes too late and is silently ignored, so prove the log captures a deliberate
+deprecation before trusting an empty one; and after replacing plugin files from
+the CLI container wait past `opcache.revalidate_freq` (2 s in that image), or
+the next request still runs the old code — which looks exactly like a failed
+upgrade check). The `0.53.2` check ran without an InstaWP connector, read-only
+over HTTP. The matrix complements rather than replaces the pure suite. Use the safe update/rollback procedure and remove transferred
 packages and backups when finished.
 
 **Verify which site a connector points at before writing to it.** The connector
@@ -2128,7 +2139,7 @@ should assert `home_url()` first and refuse otherwise; it costs one line.
 ├── CHANGELOG.md                   ← full release history (NOT shipped; readme.txt links here)
 ├── LICENSE                       ← GPL-2.0 (full text)
 ├── .gitignore
-├── .github/workflows/ci.yml      ← CI: php -l + tests on PHP 7.4/8.4, + the docs-site build (required check)
+├── .github/workflows/ci.yml      ← CI: php -l + tests on PHP 7.4/8.4/8.5, + the docs-site build (required check)
 ├── .github/workflows/docs-site.yml    ← builds documentation/ and deploys it to GitHub Pages
 ├── .github/dependabot.yml        ← groups the documentation/ npm security fixes into one PR
 ├── .github/workflows/release-tag.yml  ← auto-creates the vX.Y.Z tag on a version bump (also manual)
@@ -2314,7 +2325,7 @@ Two things about it are load-bearing:
 - Every filter must be **documented with a docblock**.
 - After changes: `php -l` on the touched files and
   `php system-markdown-alternate/tests/run-tests.php` (pure-logic tests, no WP;
-  CI runs them on PHP 7.4 and 8.4).
+  CI runs them on PHP 7.4, 8.4 and 8.5).
 - **A guard is not done until it has been seen to fire** (August 2026, written
   after three of these in a single day). When what you wrote is itself a check,
   a guard, an exclusion, a cleanup or a conditional branch, construct the input
@@ -2616,7 +2627,7 @@ ships. Testing an unreleased branch was never what the committed copy was for
 anyway — it held the last *release*, not your working tree.
 
 The zip includes the production Composer dependencies, so it installs without
-Composer on the server. Local build environment: PHP 8.4, Composer, `rsync` and
+Composer on the server. Local build environment: PHP 8.5, Composer, `rsync` and
 `zip` (no wp-cli).
 
 ### Publishing to wordpress.org (SVN)
