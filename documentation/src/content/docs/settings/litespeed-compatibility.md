@@ -17,7 +17,7 @@ A post's permalink can return two different things — HTML or Markdown — depe
 
 Whether a cache *honours* it is another matter. Some LiteSpeed configurations key their page cache on the URL alone and ignore `Vary` entirely. When that happens the cache already holds the HTML for that URL and answers from it, PHP never runs, and a client that asked for Markdown gets the HTML page.
 
-Whether your particular host behaves this way cannot be detected from inside WordPress — it depends on the server configuration, not on anything the plugin can read. That is why this is a checkbox rather than something automatic, and why "enable it if unsure" is the safe advice: on a host that already honours `Vary`, the rule is simply redundant.
+Whether your particular host behaves this way cannot be detected automatically — it depends on the server configuration, not on anything the plugin can read. That is why this is a checkbox rather than something automatic, and why "enable it if unsure" is the safe advice: on a host that already honours `Vary`, the rule is simply redundant. If you want to see it for one page, the [Cache Check](/troubleshooting/cache-check/) on the **Diagnostics** tab shows it when you run it; it changes no setting, so the choice stays yours.
 
 ## What the rule does
 

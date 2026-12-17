@@ -45,7 +45,7 @@ Buckets older than 90 days are pruned automatically.
 
 The panel shows totals for today, the last 7 days and the last 30 days, split between **Bots** and **Other clients**. "Other clients" means the user agent did not look like a bot — usually a browser, but also any automated client presenting itself as one. Days are counted in **UTC**, not your site's timezone, so "today" may not line up with your local day near midnight.
 
-Both `200` and `304` responses are counted — a client that revalidates and is told "not modified" still accessed the document. Both routes count too: the `.md` URL and the negotiated permalink. Requests that end in a `404`, a `406` or an ordinary HTML page are never counted.
+Both `200` and `304` responses are counted — a client that revalidates and is told "not modified" still accessed the document. Both routes count too: the `.md` URL and the negotiated permalink. Requests that end in a `404`, a `406` or an ordinary HTML page are never counted. The [Cache Check](/troubleshooting/cache-check/) on the **Diagnostics** tab adds a few of its own each time it runs, counted as bot traffic.
 
 ## By response type
 

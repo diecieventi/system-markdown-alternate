@@ -205,6 +205,7 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 
 * **New: Cache Check, in a Diagnostics tab.** Paste a page address and the plugin checks, from your own server, whether visitors still receive the web page after Markdown has been requested at that address — the problem a cache that ignores `Vary` and `no-store` can cause. The standard check asks for Markdown at the page only after a cache has shown it serves its saved copy; the in-depth check always does, after you confirm, and reminds you to clear every cache afterwards. Five plain checks, the next step to take, and a report to copy for your host.
 * Nothing runs automatically, nothing is stored, and no setting changes. With the hit counter on, the check's Markdown requests are counted as bot traffic.
+* Fixed: the Cache TTL field is wide enough to show its whole value (it read `8640` for the default `86400`).
 
 = 0.54.0 =
 

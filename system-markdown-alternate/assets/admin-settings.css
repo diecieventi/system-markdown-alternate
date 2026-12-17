@@ -147,6 +147,12 @@
 	max-width: 100%;
 }
 
+/* WordPress's .small-text is 50 px: too narrow for the default 86400 once a
+   browser draws the number spinner, which then shows 8640. */
+.sysmda-settings-page .sysmda-card .form-table input.sysmda-input-seconds {
+	width: 10em;
+}
+
 .sysmda-settings-page .sysmda-help {
 	max-width: 760px;
 }
