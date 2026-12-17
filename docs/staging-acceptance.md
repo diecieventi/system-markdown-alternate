@@ -179,6 +179,20 @@ the server.
   button and directly below it, Escape closes it, copy reports success and the
   console has no plugin JavaScript errors. Near a screen edge, and at 320 px,
   check the fallback placements do not overflow or clip.
+- **The hit counter records one response type per request** (since `0.54.0`).
+  With the counter off, a `.md` request leaves `sysmda_md_hits` untouched. With
+  it on, read `wp option get sysmda_md_hits --format=json` before and after
+  each request, without cookies: a `GET` with the body cache cold and again
+  warm adds one `full` each; a `GET` with the current `ETag` in `If-None-Match`
+  adds one `not_modified` (only where the host forwards the header — otherwise
+  it is a `full`, which is the host, not the plugin); a stale `ETag` adds one
+  `full`; a plain and a conditional `HEAD` add one `head` each; a `POST` to the
+  `.md` URL adds one `other`. Each request moves bot + human by exactly one.
+  A `404`, a `406` and an ordinary HTML page move nothing. Response bodies and
+  headers (`ETag`, `Vary`, `Cache-Control`) are identical to the previous
+  release for the same content. The Advanced tab shows the "Other clients"
+  column and the response-type table, with "Unclassified" present while the
+  last 30 days still hold pre-`0.54.0` counts.
 - Search WordPress debug and PHP error logs for new plugin warnings or fatals.
 
 ## Cleanup and record

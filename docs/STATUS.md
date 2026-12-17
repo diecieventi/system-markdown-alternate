@@ -60,6 +60,7 @@ slug, and the same probe — `.md` suffix, `?format=markdown` and
 `Accept: text/markdown` on both language URLs, compared with the HTML. WPML
 raises the same question.
 
+
 ## Closed — do not redo
 
 Measurements and evaluations that answered a question for good live in

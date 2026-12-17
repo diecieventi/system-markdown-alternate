@@ -130,9 +130,12 @@ Two consequences worth knowing:
   invalidated on post edits, plugin updates and settings changes.
 - **LiteSpeed compatibility**: no-cache signals on the negotiated responses,
   plus opt-in `.htaccess` rules for servers that ignore `Vary: Accept`.
-- Optional **hit counter** (off by default): aggregate daily bot/human totals,
-  with a further breakdown naming a few known AI crawlers among the bot
-  total — no IPs, no user-agent strings, no cookies, no external calls.
+- Optional **hit counter** (off by default): aggregate daily totals of the
+  Markdown requests that reach the plugin, split bot vs other clients and by
+  response type (full document, `304`, `HEAD`, other methods), with a further
+  breakdown naming a few known AI crawlers among the bot total — no IPs, no
+  user-agent strings, no cookies, no external calls. Requests answered
+  entirely by a cache or CDN are not counted.
 
 ## Usage
 

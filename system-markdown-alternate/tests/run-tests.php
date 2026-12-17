@@ -2714,6 +2714,139 @@ check(
 	$GLOBALS['sysmda_test_options'][ HitCounter::OPTION ][ $sysmda_today ]
 );
 
+// outcome(): one type per request, method decided first.
+check( 'hits outcome: GET 200', HitCounter::OUTCOME_FULL, HitCounter::outcome( 'GET', false ) );
+check( 'hits outcome: GET 304', HitCounter::OUTCOME_NOT_MODIFIED, HitCounter::outcome( 'GET', true ) );
+check( 'hits outcome: HEAD', HitCounter::OUTCOME_HEAD, HitCounter::outcome( 'HEAD', false ) );
+check( 'hits outcome: HEAD 304 is still HEAD', HitCounter::OUTCOME_HEAD, HitCounter::outcome( 'HEAD', true ) );
+check( 'hits outcome: lowercase/padded method', HitCounter::OUTCOME_HEAD, HitCounter::outcome( ' head ', false ) );
+check( 'hits outcome: POST is other', HitCounter::OUTCOME_OTHER, HitCounter::outcome( 'POST', false ) );
+check( 'hits outcome: POST claimed 304 is still other', HitCounter::OUTCOME_OTHER, HitCounter::outcome( 'POST', true ) );
+check( 'hits outcome: missing method reads as GET', HitCounter::OUTCOME_FULL, HitCounter::outcome( '', false ) );
+check( 'hits outcome: missing method 304', HitCounter::OUTCOME_NOT_MODIFIED, HitCounter::outcome( '', true ) );
+
+// record() with a type: one increment to the total AND one to exactly one type,
+// in the same bucket.
+$GLOBALS['sysmda_test_options'][ HitCounter::OPTION ] = array();
+HitCounter::record( 'curl/8.5.0', HitCounter::OUTCOME_FULL );
+HitCounter::record( 'curl/8.5.0', HitCounter::OUTCOME_NOT_MODIFIED );
+HitCounter::record( 'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0', HitCounter::OUTCOME_HEAD );
+check(
+	'hits record: response types counted beside bot/human',
+	array(
+		'bot'      => 2,
+		'human'    => 1,
+		'outcomes' => array(
+			HitCounter::OUTCOME_FULL         => 1,
+			HitCounter::OUTCOME_NOT_MODIFIED => 1,
+			HitCounter::OUTCOME_HEAD         => 1,
+		),
+	),
+	$GLOBALS['sysmda_test_options'][ HitCounter::OPTION ][ $sysmda_today ]
+);
+
+// An unknown type is never stored as a key (fixed cardinality); the total
+// still moves, and that request shows up as unclassified.
+$GLOBALS['sysmda_test_options'][ HitCounter::OPTION ] = array();
+HitCounter::record( 'curl/8.5.0', 'PROPFIND' );
+check(
+	'hits record: unknown type stores no outcomes key',
+	array(
+		'bot'   => 1,
+		'human' => 0,
+	),
+	$GLOBALS['sysmda_test_options'][ HitCounter::OPTION ][ $sysmda_today ]
+);
+
+// outcome_totals(): a fully typed day sums to bot + human with nothing
+// unclassified; a legacy day (no 'outcomes') is wholly unclassified; a mixed
+// upgrade day is partly unclassified; a malformed day (types exceeding the
+// total) never produces a negative.
+$sysmda_hits = array(
+	'2026-07-16' => array(
+		'bot'      => 3,
+		'human'    => 1,
+		'outcomes' => array(
+			'full'         => 2,
+			'not_modified' => 1,
+			'head'         => 1,
+		),
+	),
+	'2026-07-15' => array(
+		'bot'      => 5,
+		'human'    => 1,
+		'outcomes' => array(
+			'full'  => 2,
+			'other' => 1,
+			'bogus' => 50,
+		),
+	),
+	'2026-07-12' => array(
+		'bot'   => 10,
+		'human' => 0,
+	),
+	'2026-06-20' => array(
+		'bot'      => 1,
+		'human'    => 0,
+		'outcomes' => array( 'full' => 4 ),
+	),
+);
+check(
+	'hits outcome_totals: today, fully typed, nothing unclassified',
+	array(
+		'full'         => 2,
+		'not_modified' => 1,
+		'head'         => 1,
+		'other'        => 0,
+		'unclassified' => 0,
+	),
+	HitCounter::outcome_totals( $sysmda_hits, '2026-07-16', 1 )
+);
+check(
+	'hits outcome_totals: 7 days with a mixed and a legacy day (unknown key ignored)',
+	array(
+		'full'         => 4,
+		'not_modified' => 1,
+		'head'         => 1,
+		'other'        => 1,
+		'unclassified' => 13,
+	),
+	HitCounter::outcome_totals( $sysmda_hits, '2026-07-16', 7 )
+);
+check(
+	'hits outcome_totals: 30 days, malformed day never goes negative',
+	array(
+		'full'         => 8,
+		'not_modified' => 1,
+		'head'         => 1,
+		'other'        => 1,
+		'unclassified' => 13,
+	),
+	HitCounter::outcome_totals( $sysmda_hits, '2026-07-16', 30 )
+);
+check(
+	'hits outcome_totals: zero-day window',
+	array(
+		'full'         => 0,
+		'not_modified' => 0,
+		'head'         => 0,
+		'other'        => 0,
+		'unclassified' => 0,
+	),
+	HitCounter::outcome_totals( $sysmda_hits, '2026-07-16', 0 )
+);
+
+// The invariant end to end: on a day recorded entirely through record() with
+// a type, the types sum to bot + human.
+$GLOBALS['sysmda_test_options'][ HitCounter::OPTION ] = array();
+foreach ( array( 'GET', 'GET', 'HEAD', 'POST', '' ) as $sysmda_i => $sysmda_method ) {
+	HitCounter::record( 0 === $sysmda_i % 2 ? 'curl/8.5.0' : 'Mozilla/5.0 Firefox/127.0', HitCounter::outcome( $sysmda_method, 1 === $sysmda_i ) );
+}
+$sysmda_day_totals = HitCounter::totals( $GLOBALS['sysmda_test_options'][ HitCounter::OPTION ], $sysmda_today, 1 );
+$sysmda_day_types  = HitCounter::outcome_totals( $GLOBALS['sysmda_test_options'][ HitCounter::OPTION ], $sysmda_today, 1 );
+check( 'hits invariant: types sum to bot + human', $sysmda_day_totals['bot'] + $sysmda_day_totals['human'], array_sum( $sysmda_day_types ) );
+check( 'hits invariant: nothing unclassified on a typed day', 0, $sysmda_day_types['unclassified'] );
+
 $GLOBALS['sysmda_test_options'][ HitCounter::OPTION ] = array();
 
 // ─── AdminSettings sanitizers ──────────────────────────────────────────────────
