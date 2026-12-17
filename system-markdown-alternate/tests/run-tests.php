@@ -680,6 +680,8 @@ require __DIR__ . '/../src/Shortcodes.php';
 require __DIR__ . '/../src/MarkdownActions.php';
 require __DIR__ . '/../src/AcfIntegration.php';
 require __DIR__ . '/../src/MetaFields.php';
+require __DIR__ . '/../src/CacheResponseInspector.php';
+require __DIR__ . '/../src/CacheCheckVerdict.php';
 
 // Declared inside the plugin's namespace, so it shadows the built-in header()
 // for the classes above and makes the emitted response headers assertable.
@@ -695,6 +697,8 @@ use Diecieventi\SystemMarkdownAlternate\BricksAdapter;
 use Diecieventi\SystemMarkdownAlternate\BuilderAdapter;
 use Diecieventi\SystemMarkdownAlternate\BuilderCensus;
 use Diecieventi\SystemMarkdownAlternate\BuilderDetector;
+use Diecieventi\SystemMarkdownAlternate\CacheCheckVerdict;
+use Diecieventi\SystemMarkdownAlternate\CacheResponseInspector;
 use Diecieventi\SystemMarkdownAlternate\CodeElementConverter;
 use Diecieventi\SystemMarkdownAlternate\CodeFence;
 use Diecieventi\SystemMarkdownAlternate\CodeRegions;
@@ -6833,6 +6837,210 @@ if ( ! is_readable( $sysmda_filters_doc ) ) {
 		);
 	}
 }
+
+// ─── Cache Check: response inspector (0.55.0) ──────────────────────────────
+
+/**
+ * An inspected row for the verdict tests: HTML from a cache that reports the
+ * given state, unless overridden.
+ */
+function sysmda_cc_row( $kind, array $extra = array() ) {
+	return array_merge(
+		array(
+			'status'     => 200,
+			'kind'       => $kind,
+			'reuse'      => 'miss',
+			'layers'     => array(),
+			'vary'       => true,
+			'no_store'   => 'markdown' === $kind,
+			'wrong_page' => false,
+			'login'      => false,
+		),
+		$extra
+	);
+}
+
+/** Layers for a single page cache reporting $state. */
+function sysmda_cc_layers( $state ) {
+	return CacheResponseInspector::layers( array( 'x-cache-status' => $state ) );
+}
+
+check( 'cache check: a directive inside quotes is not a directive', false, CacheResponseInspector::has_token( 'private="no-store", max-age=0', 'no-store' ) );
+check( 'cache check: a real directive is found case-insensitively', true, CacheResponseInspector::has_token( 'No-Store, private', 'no-store' ) );
+check( 'cache check: an unterminated quote makes the value unreadable', '', CacheResponseInspector::outside_quotes( 'a, "b' ) );
+check( 'cache check: Vary: Accept covers negotiation', true, CacheResponseInspector::varies_on_accept( 'Accept-Encoding, Accept' ) );
+check( 'cache check: Vary: * covers negotiation', true, CacheResponseInspector::varies_on_accept( '*' ) );
+check( 'cache check: Vary: Accept-Encoding alone does not', false, CacheResponseInspector::varies_on_accept( 'Accept-Encoding,Cookie' ) );
+
+check( 'cache check: a status word is read from the start of each part', array( 'MISS' ), CacheResponseInspector::status_tokens( 'miss from origin-hit-1' ) );
+check( 'cache check: a TCP_ prefix is understood', array( 'HIT' ), CacheResponseInspector::status_tokens( 'TCP_HIT' ) );
+check( 'cache check: one header can report two layers', array( 'HIT', 'MISS' ), CacheResponseInspector::status_tokens( 'HIT, MISS' ) );
+
+$sysmda_cc_cf = CacheResponseInspector::layers( array( 'x-cache' => 'Hit from cloudfront' ) );
+check( 'cache check: CloudFront speaks through X-Cache as a CDN', array( 'CloudFront', 'cdn', array( 'HIT' ) ), array( $sysmda_cc_cf[0]['provider'], $sysmda_cc_cf[0]['group'], $sysmda_cc_cf[0]['states'] ) );
+
+$sysmda_cc_reuse = array(
+	'a page cache HIT'                    => array( array( 'x-cache-status' => 'HIT' ), 'hit' ),
+	'a page cache MISS'                   => array( array( 'x-cache-status' => 'MISS' ), 'miss' ),
+	'Cloudflare DYNAMIC, RunCloud HIT'    => array( array( 'cf-cache-status' => 'DYNAMIC', 'x-runcache-status' => 'HIT' ), 'hit' ),
+	'a CDN HIT wins over inner headers'   => array( array( 'cf-cache-status' => 'HIT', 'x-cache-status' => 'MISS' ), 'hit' ),
+	'Age alone is only a hint'            => array( array( 'age' => '12' ), 'possible' ),
+	'two Varnish IDs are only a hint'     => array( array( 'x-varnish' => '32770 3' ), 'possible' ),
+	'HIT next to an inner MISS'           => array( array( 'x-cache' => 'HIT', 'x-cache-status' => 'MISS' ), 'mixed' ),
+	'Cache-Status hit'                    => array( array( 'cache-status' => 'nginx; hit' ), 'hit' ),
+	'Cache-Status forwarded'              => array( array( 'cache-status' => 'nginx; fwd=uri-miss' ), 'miss' ),
+	'no cache headers at all'             => array( array(), 'unknown' ),
+);
+foreach ( $sysmda_cc_reuse as $sysmda_label => $sysmda_case ) {
+	check( "cache check: reuse — {$sysmda_label}", $sysmda_case[1], CacheResponseInspector::reuse_state( CacheResponseInspector::layers( $sysmda_case[0] ) ) );
+}
+
+// The HIT guard: the decision the standard check takes before R4. Each case is
+// a separate assertion on purpose — the refusals are the half that matters, and
+// a guard that only ever says yes passes every "allows" case.
+$sysmda_cc_guard = array(
+	'a page cache HIT'                             => array( array( 'x-cache-status' => 'HIT' ), true ),
+	'a CDN HIT'                                    => array( array( 'cf-cache-status' => 'HIT' ), true ),
+	'Cloudflare DYNAMIC in front of a RunCloud HIT' => array( array( 'cf-cache-status' => 'DYNAMIC', 'x-runcache-status' => 'HIT' ), true ),
+	'Cloudflare BYPASS in front of an NGINX HIT'   => array( array( 'cf-cache-status' => 'BYPASS', 'x-nginx-cache' => 'HIT' ), true ),
+	'a page cache MISS'                            => array( array( 'x-cache-status' => 'MISS' ), false ),
+	'a CDN HIT next to an inner MISS'              => array( array( 'cf-cache-status' => 'HIT', 'x-cache-status' => 'MISS' ), false ),
+	'a HIT next to an EXPIRED layer'               => array( array( 'x-nginx-cache' => 'HIT', 'x-proxy-cache' => 'EXPIRED' ), false ),
+	'Age alone'                                    => array( array( 'age' => '30' ), false ),
+	'two Varnish IDs alone'                        => array( array( 'x-varnish' => '32770 3' ), false ),
+	'Age next to a MISS'                           => array( array( 'age' => '30', 'x-cache-status' => 'MISS' ), false ),
+	'one header reporting HIT and MISS'            => array( array( 'x-cache' => 'HIT, MISS' ), false ),
+	'a STALE response'                             => array( array( 'x-cache-status' => 'STALE' ), false ),
+	'only a pass-through layer'                    => array( array( 'cf-cache-status' => 'DYNAMIC' ), false ),
+	'a forwarded Cache-Status member'              => array( array( 'cache-status' => 'cdn; hit, origin; fwd=miss' ), false ),
+	'no cache headers at all'                      => array( array(), false ),
+);
+foreach ( $sysmda_cc_guard as $sysmda_label => $sysmda_case ) {
+	$sysmda_row = CacheResponseInspector::inspect( 200, $sysmda_case[0] + array( 'content-type' => 'text/html' ), '<!DOCTYPE html><html><body class="postid-5"></body></html>', 5, 1048576 );
+	check( "cache check: HIT guard — {$sysmda_label}", $sysmda_case[1], CacheResponseInspector::guard_allows( $sysmda_row ) );
+}
+
+$sysmda_row = CacheResponseInspector::inspect( 200, array( 'x-cache-status' => 'HIT', 'content-type' => 'text/markdown' ), "---\ntitle: x\n---\n", 5, 1048576 );
+check( 'cache check: HIT guard — a HIT on a Markdown response never qualifies', false, CacheResponseInspector::guard_allows( $sysmda_row ) );
+$sysmda_row = CacheResponseInspector::inspect( 301, array( 'x-cache-status' => 'HIT' ), '', 5, 1048576 );
+check( 'cache check: HIT guard — a cached redirect never qualifies', false, CacheResponseInspector::guard_allows( $sysmda_row ) );
+
+$sysmda_cc_kinds = array(
+	'Markdown declared and carried'  => array( 'text/markdown; charset=utf-8', "---\ntitle: \"A\"\n---\n\n# A\n", 'markdown' ),
+	'Markdown without front matter'  => array( 'text/markdown', "# A\n\nText.", 'markdown' ),
+	'HTML declared and carried'      => array( 'text/html; charset=UTF-8', "<!DOCTYPE html>\n<html lang=\"en\">", 'html' ),
+	'HTML after a comment and a BOM' => array( 'text/html', "\xEF\xBB\xBF<!-- cached -->\n<html>", 'html' ),
+	'Markdown label on an HTML body' => array( 'text/markdown', '<!doctype html><html>', 'mismatch' ),
+	'HTML label on a Markdown body'  => array( 'text/html', "---\ntitle: x\n---\n", 'mismatch' ),
+	'a compressed body'              => array( 'text/html', "\x1f\x8b\x08\x00abc", 'unknown' ),
+	'an empty body'                  => array( 'text/html', '', 'unknown' ),
+	'JSON'                           => array( 'application/json', '{"a":1}', 'unknown' ),
+);
+foreach ( $sysmda_cc_kinds as $sysmda_label => $sysmda_case ) {
+	check( "cache check: classify — {$sysmda_label}", $sysmda_case[2], CacheResponseInspector::classify( $sysmda_case[0], $sysmda_case[1] ) );
+}
+
+$sysmda_cc_pages = array(
+	'its own post'                      => array( '<html><body class="single postid-5 logged-out">', array( 'wrong_page' => false, 'login' => false ) ),
+	'another post'                      => array( '<html><body class="page page-id-7">', array( 'wrong_page' => true, 'login' => false ) ),
+	'a login screen'                    => array( '<html><body class="login"><form name="loginform" id="loginform" action="x">', array( 'wrong_page' => false, 'login' => true ) ),
+	'a login widget on its own page'    => array( '<html><body class="postid-5"><form id="loginform" method="post">', array( 'wrong_page' => false, 'login' => false ) ),
+	'no marker at all'                  => array( '<html><body class="home">', array( 'wrong_page' => false, 'login' => false ) ),
+	'postid-50 is not postid-5'         => array( '<html><body class="postid-50">', array( 'wrong_page' => true, 'login' => false ) ),
+);
+foreach ( $sysmda_cc_pages as $sysmda_label => $sysmda_case ) {
+	check( "cache check: page signals — {$sysmda_label}", $sysmda_case[1], CacheResponseInspector::page_signals( $sysmda_case[0], 5 ) );
+}
+
+$sysmda_row = CacheResponseInspector::inspect( 403, array( 'content-type' => 'text/html' ), '<html>', 5, 1048576 );
+check( 'cache check: a non-200 response is never classified', 'unknown', $sysmda_row['kind'] );
+$sysmda_row = CacheResponseInspector::inspect( 200, array( 'content-type' => 'text/html' ), '<html>' . str_repeat( 'a', 94 ), 5, 100 );
+check( 'cache check: a body at the size limit is reported as truncated', true, $sysmda_row['truncated'] );
+$sysmda_row = CacheResponseInspector::inspect( 200, array( 'content-type' => "text/html\r\nX-Injected: 1", 'set-cookie' => 'secret=1' ), '<html>', 5, 1048576 );
+check( 'cache check: only allowlisted headers are kept, control characters flattened', array( 'Content-Type' => 'text/html X-Injected: 1' ), $sysmda_row['headers'] );
+
+// ─── Cache Check: verdict (0.55.0) ─────────────────────────────────────────
+
+$sysmda_hit  = array( 'reuse' => 'hit', 'layers' => sysmda_cc_layers( 'HIT' ) );
+$sysmda_miss = array( 'reuse' => 'miss', 'layers' => sysmda_cc_layers( 'MISS' ) );
+
+$sysmda_cc_clean = array(
+	'R1' => sysmda_cc_row( 'html', $sysmda_miss ),
+	'R2' => sysmda_cc_row( 'markdown' ),
+	'R3' => sysmda_cc_row( 'html', $sysmda_hit ),
+	'R4' => sysmda_cc_row( 'markdown', $sysmda_miss ),
+	'R5' => sysmda_cc_row( 'html', $sysmda_hit ),
+	'R6' => sysmda_cc_row( 'html', $sysmda_hit ),
+	'R7' => sysmda_cc_row( 'html', $sysmda_miss ),
+	'R8' => sysmda_cc_row( 'html', $sysmda_hit ),
+);
+
+$sysmda_v = CacheCheckVerdict::explain( $sysmda_cc_clean, true );
+check( 'cache check verdict: a clean run with confirmed reuse is green', 'pass', $sysmda_v['level'] );
+check( 'cache check verdict: every check passes on a clean run', array( 'pass', 'pass', 'pass', 'pass', 'pass' ), array_column( $sysmda_v['checks'], 'state' ) );
+check( 'cache check verdict: the browser-visit comparison is shown', array( 'X-Cache-Status · MISS → HIT' ), $sysmda_v['comparison'] );
+
+$sysmda_v = CacheCheckVerdict::explain( $sysmda_cc_clean, false );
+check( 'cache check verdict: an unfinished run is never green', 'info', $sysmda_v['level'] );
+
+$sysmda_rows       = $sysmda_cc_clean;
+$sysmda_rows['R7'] = sysmda_cc_row( 'markdown', $sysmda_hit );
+$sysmda_v          = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: a visitor receiving Markdown is red', 'fail', $sysmda_v['level'] );
+check( 'cache check verdict: …and fails both the visitor and the protection check', array( 'fail', 'fail' ), array( $sysmda_v['checks']['visitors']['state'], $sysmda_v['checks']['protection']['state'] ) );
+check( 'cache check verdict: …with the contamination finding first', 'visitor_markdown', $sysmda_v['issues'][0]['code'] );
+
+// The standard check skipped phase B: no green, and the two checks that depend
+// on the Markdown request are unknown — never passed.
+$sysmda_rows = $sysmda_cc_clean;
+$sysmda_rows['R3'] = sysmda_cc_row( 'html', $sysmda_miss );
+foreach ( array( 'R4', 'R5', 'R6' ) as $sysmda_step ) {
+	$sysmda_rows[ $sysmda_step ] = array( 'kind' => 'skipped', 'reason' => 'guard' );
+}
+$sysmda_v = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: a guard-skipped phase B is never green', 'info', $sysmda_v['level'] );
+check( 'cache check verdict: …visitors, negotiation and protection are unknown', array( 'unknown', 'unknown', 'unknown' ), array( $sysmda_v['checks']['visitors']['state'], $sysmda_v['checks']['negotiation']['state'], $sysmda_v['checks']['protection']['state'] ) );
+check( 'cache check verdict: …reuse at R8 still counts for its own check', 'pass', $sysmda_v['checks']['reuse']['state'] );
+check( 'cache check verdict: …and Markdown is reported as not requested', false, $sysmda_v['markdown_requested'] );
+check( 'cache check verdict: …the guard is named as the reason', true, in_array( 'guard_skipped', array_column( $sysmda_v['issues'], 'code' ), true ) );
+
+$sysmda_rows       = $sysmda_cc_clean;
+$sysmda_rows['R4'] = sysmda_cc_row( 'html', $sysmda_hit );
+$sysmda_v          = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: HTML at R4 is a negotiation warning, not a failure', array( 'warn', 'warn' ), array( $sysmda_v['level'], $sysmda_v['checks']['negotiation']['state'] ) );
+
+$sysmda_rows       = $sysmda_cc_clean;
+$sysmda_rows['R4'] = sysmda_cc_row( 'markdown', array( 'no_store' => false ) );
+$sysmda_v          = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: Markdown without no-store is a protection warning', array( 'warn', 'warn' ), array( $sysmda_v['level'], $sysmda_v['checks']['protection']['state'] ) );
+
+$sysmda_rows = $sysmda_cc_clean;
+foreach ( array( 'R1', 'R3', 'R5' ) as $sysmda_step ) {
+	$sysmda_rows[ $sysmda_step ]['vary'] = false;
+}
+$sysmda_v = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: one finding per code, counting its steps', array( 'missing_vary', 3 ), array( $sysmda_v['issues'][0]['code'], $sysmda_v['issues'][0]['count'] ) );
+
+$sysmda_rows       = $sysmda_cc_clean;
+$sysmda_rows['R2'] = array( 'kind' => 'skipped', 'reason' => 'plain' );
+$sysmda_v          = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: plain permalinks make the .md check neutral, still green', array( 'neutral', 'pass' ), array( $sysmda_v['checks']['md_link']['state'], $sysmda_v['level'] ) );
+
+$sysmda_rows       = $sysmda_cc_clean;
+$sysmda_rows['R6'] = sysmda_cc_row( 'html', array( 'login' => true ) );
+$sysmda_v          = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: a login screen after R4 is a warning on visitors', array( 'warn', 'warn' ), array( $sysmda_v['level'], $sysmda_v['checks']['visitors']['state'] ) );
+
+$sysmda_rows = $sysmda_cc_clean;
+foreach ( $sysmda_rows as $sysmda_step => $sysmda_row ) {
+	$sysmda_rows[ $sysmda_step ]['reuse']  = 'unknown';
+	$sysmda_rows[ $sysmda_step ]['layers'] = array();
+}
+$sysmda_v = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: no observable cache is informational, not green', array( 'info', 'unknown' ), array( $sysmda_v['level'], $sysmda_v['checks']['reuse']['state'] ) );
+
+$sysmda_v = CacheCheckVerdict::explain( array( 'R1' => array( 'status' => 0, 'kind' => 'unknown' ) ), false );
+check( 'cache check verdict: no first response means the check could not complete', array( 'info', 'no_response' ), array( $sysmda_v['level'], $sysmda_v['issues'][0]['code'] ) );
 
 // ─── Result ───────────────────────────────────────────────────────────────────
 
