@@ -21,26 +21,38 @@ backlog, because it has to be re-read and re-dismissed every time.
 > them out of the public repository. List that folder — do not infer its
 > contents from this file.
 
-Released: **0.53.1**, live on wordpress.org since 14 September 2026 and
-verified the same day: the first request after an upgrade on staging, and the
-refreshed screenshots on the listing. The defect `0.53.0`'s acceptance run found
-is fixed. R3, the last finding of the `0.50.0` review, was closed without a fix
-on the production measurement (see [review-followup-plan.md](review-followup-plan.md)).
+Released: **0.55.0**, live on wordpress.org since 17 December 2026, after
+`0.53.2` (16 December) and `0.54.0` (17 December). It adds the Cache Check
+(see [cache-check-plan.md](cache-check-plan.md)) and raises the minimum to
+WordPress 6.2. The deploy was checked on the listing the same night: version,
+`Requires at least`, the SVN tag, and screenshot 1 identical to the one in
+`.wordpress-org/`. The final commit
+was verified in the Docker lab (`tests/cache-lab/`) and with Plugin Check; the
+Cache Check ran on staging on an earlier commit of the same PR (`6ffd1c5`), not
+on the released one. R3, the last finding of the `0.50.0` review, was closed
+without a fix on the production measurement (see
+[review-followup-plan.md](review-followup-plan.md)).
 
 ## Open work
 
 | # | Item | State | What unblocks it | Detail |
 |---|---|---|---|---|
-| 1 | **Italian translation** on translate.wordpress.org | Ready, half done | Nothing — 51/116 strings are approved, 65 remain; a language pack is built at 90% | below |
+| 1 | **Italian translation** on translate.wordpress.org | Ready, about a third done before the new strings land | Nothing — 37/101 strings are approved; the `0.54.0` and `0.55.0` strings were not imported yet on 18 December (the code holds about 220); a language pack is built at 90% | below |
 | 2 | **Exclusion scanner** | Parked, designed, not started | A real content corpus to point it at | [exclusion-scanner-plan.md](exclusion-scanner-plan.md) |
 | 3 | **Shared slugs on Polylang Pro** — does the `.md` route follow the language when translations share a slug | Unmeasured | A Polylang Pro (or WPML) install; neither staging site has one | [evaluations.md](evaluations.md) |
-| 4 | **Cache Check** — a Diagnostics tab that observes what anonymous visits receive after a Markdown request (0.55.0) | Implemented on branch `feature/cache-check-0.55.0`; pure suite and Docker lab pass | Review and merge (merging tags the release). Listing screenshots 1–4 are retaken in the same PR, so they ship with the tag | [cache-check-plan.md](cache-check-plan.md) |
 
 **1. Italian translation.** The plugin is live on wordpress.org, so the old
-blocker is gone. On translate.wordpress.org the `dev` project holds 116 strings:
-51 translated and approved, 65 untranslated, none waiting for review, with a
-locale editor already approving (`piermario`). A language pack is generated at
-90%, so ~105 of the 116 have to land. No translation files belong in this
+blocker is gone. On 18 December 2026 the `dev` and `stable` projects on
+translate.wordpress.org held 101 strings: 37 translated and approved, 64
+untranslated, none waiting for review, last changed on 1 September. That is
+15 strings and 14 approved translations fewer than in September — most likely
+the strings of `/llms.txt`, removed in `0.53.0` (not checked string by string).
+The strings of `0.54.0` and `0.55.0` (the Diagnostics tab alone adds over
+a hundred) had not been imported yet; the code then holds about 220, so the
+share will fall to roughly a sixth when they land. A locale editor already
+approves (`piermario`). A language pack is generated at 90%, so ~200 of
+~220 have to be translated — about 160 more than today. The readme project
+(`dev-readme`) stands at 2 of 103. No translation files belong in this
 repository — see the i18n note in `AGENTS.md`.
 
 **2. Exclusion scanner.** An admin page inventorying the shortcode tags and
