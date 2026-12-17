@@ -56,7 +56,7 @@ final class CacheCheckRetryGuard {
 	}
 
 	/**
-	 * @throws \WpOrg\Requests\Exception When curl is about to retry.
+	 * @throws \WpOrg\Requests\Exception|\Requests_Exception When curl is about to retry.
 	 */
 	public function after_send(): void {
 		if ( null === $this->handle || ! function_exists( 'curl_errno' ) ) {
@@ -66,8 +66,23 @@ final class CacheCheckRetryGuard {
 		if ( in_array( curl_errno( $this->handle ), self::RETRY_ERRORS, true ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_errno -- Reads the handle WordPress itself created; no request is made here.
 			$this->blocked = true;
 
-			throw new \WpOrg\Requests\Exception( 'The response could not be decoded; it was not requested again.', 'sysmda_cache_check_encoding' );
+			$class = self::exception_class();
+			throw new $class( 'The response could not be decoded; it was not requested again.', 'sysmda_cache_check_encoding' );
 		}
+	}
+
+	/**
+	 * The exception class WP_Http catches in the running WordPress.
+	 *
+	 * Requests 2 (`WpOrg\Requests\Exception`) ships from WordPress 6.2; 6.1,
+	 * the minimum this plugin supports, bundles Requests 1 and catches
+	 * `Requests_Exception`. Throwing the class the running version does not
+	 * know is a fatal error, not a handled transport failure. On 6.2 and later
+	 * the old name survives only as a deprecated alias, so the new one is
+	 * asked for first.
+	 */
+	public static function exception_class(): string {
+		return class_exists( 'WpOrg\Requests\Exception' ) ? 'WpOrg\Requests\Exception' : 'Requests_Exception';
 	}
 
 	public function blocked(): bool {

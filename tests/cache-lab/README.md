@@ -49,6 +49,14 @@ It stops after the install and leaves the site on
 `http://127.0.0.1:18095` (user `lab`, password `lab-local-only`, local only),
 printing the command that removes it.
 
+`WP_IMAGE` swaps the WordPress image, for a run against the oldest version
+the plugin supports (WordPress 6.1 bundles Requests 1, whose exception class
+the retry guard must throw there):
+
+```bash
+WP_IMAGE=wordpress:6.1.1-php7.4-apache bash tests/cache-lab/run.sh
+```
+
 ## What is in front of WordPress
 
 ```

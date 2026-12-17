@@ -20,7 +20,7 @@ services:
       timeout: 3s
       retries: 30
   wp:
-    image: wordpress:7.2.0-php8.5-apache
+    image: ${WP_IMAGE:-wordpress:7.2.0-php8.5-apache}
     depends_on:
       db:
         condition: service_healthy

@@ -7250,6 +7250,15 @@ try {
 }
 check( 'cache check runner: phase B refused by the guard sends nothing', array( true, 0 ), array( $sysmda_threw, $sysmda_sent ) );
 
+// The retry guard throws the exception class WP_Http catches in the running
+// WordPress: Requests 1 on 6.1 (the minimum), Requests 2 from 6.2. Throwing the
+// one the running version lacks is a fatal error, not a handled failure.
+check( 'cache check retry guard: Requests 1 exception without Requests 2', 'Requests_Exception', \Diecieventi\SystemMarkdownAlternate\CacheCheckRetryGuard::exception_class() );
+if ( ! class_exists( 'WpOrg\\Requests\\Exception' ) ) {
+	eval( 'namespace WpOrg\\Requests; class Exception extends \\Exception {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Test-only stand-in for the Requests 2 class.
+}
+check( 'cache check retry guard: Requests 2 exception when it exists', 'WpOrg\\Requests\\Exception', \Diecieventi\SystemMarkdownAlternate\CacheCheckRetryGuard::exception_class() );
+
 // ─── Result ───────────────────────────────────────────────────────────────────
 
 echo "\n{$GLOBALS['sysmda_asserts']} assertions, {$GLOBALS['sysmda_failures']} failed.\n";

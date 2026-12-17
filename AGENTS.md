@@ -1764,7 +1764,13 @@ decisions*; this section is only about where the open work is written down.
   `CacheCheckRetryGuard` stops WordPress's curl transport from silently
   re-sending a request after `CURLE_BAD_CONTENT_ENCODING` — a second R4 would
   be a second Markdown request at the normal address, with nothing in the
-  response to show it happened. Accepted and documented: the check's `.md` and
+  response to show it happened. The guard throws the Requests exception class
+  of the running WordPress (`CacheCheckRetryGuard::exception_class()`):
+  `Requests_Exception` on 6.1, `WpOrg\Requests\Exception` from 6.2. Throwing
+  the one the running version lacks is a fatal error, seen as a `500` in the
+  lab on WordPress 6.1 / PHP 7.4 (`WP_IMAGE`) before the fix, so a change to
+  the transport is run against the minimum version too, not only the latest.
+  Accepted and documented: the check's `.md` and
   negotiated requests are counted by the hit counter as bot traffic, and a
   signed phase state can be replayed until it expires (two minutes).
 - **The `.htaccess` block bypasses the page cache on Markdown negotiation and on
