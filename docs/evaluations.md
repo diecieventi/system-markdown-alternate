@@ -108,6 +108,17 @@ reopened at all are in `AGENTS.md` under *Product decisions*.
   deliberately small, read-only MVP on a separate admin page. The only shipped
   request-side telemetry remains the count-only `.md` hit counter above.
 
+  **Not reopened by the Cache Check (`0.55.0`)**, which is a different thing
+  and is recorded so the two are not confused. That check inspects nothing
+  in-process: it makes real anonymous HTTP requests to the site and reads what
+  comes back through its cache layers — the one measurement the paragraph above
+  says an in-process view cannot take. It answers one question (does a
+  visitor still receive the page after Markdown was requested at its address),
+  stores nothing, and runs only on an administrator's click. None of the
+  declined items — servability tables, previews, token estimates, conversion
+  loss, link checks — came back with it. Its own decision, which replaces
+  "NO Vary self-test diagnostic", is under *Product decisions* in `AGENTS.md`.
+
 - **Escaping Markdown syntax in the `# Title`: measured, declined**
   (September 2026, H1 of the `0.50.0` external review). The H1 is assembled by
   concatenating the stripped title after `# `, so a title reading

@@ -193,6 +193,21 @@ the server.
   release for the same content. The Advanced tab shows the "Other clients"
   column and the response-type table, with "Unclassified" present while the
   last 30 days still hold pre-`0.54.0` counts.
+- **The Cache Check** (since `0.55.0`). The Diagnostics tab sits right of
+  Advanced and wraps on a phone; Enter in the address field submits nothing;
+  the examples list holds one entry per enabled type and never the front page.
+  Run the **standard** check on a servable page: on a host that reports no
+  cache state (none of the connected staging sites expose one), the result
+  must be blue, R4–R6 skipped by the guard, and the server's access log must
+  show **no** `Accept: text/markdown` request at the permalink. Run it on a
+  Bricks page too, and confirm a page built with a vetoed builder, a draft and
+  the `.md` address itself are refused before anything is sent. Run the
+  **in-depth** check only on a throwaway page: it needs the box ticked, shows
+  the purge reminder from the start, and sends the Markdown request exactly
+  once. Copy report must contain no cookie, nonce or page body. The Docker lab
+  (`bash tests/cache-lab/run.sh` and its two `NEGATIVE=` controls) is where the
+  cache behaviour itself is exercised: staging cannot provide a cache that
+  ignores `Vary`.
 - Search WordPress debug and PHP error logs for new plugin warnings or fatals.
 
 ## Cleanup and record

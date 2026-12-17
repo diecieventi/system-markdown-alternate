@@ -34,7 +34,7 @@ on the production measurement (see [review-followup-plan.md](review-followup-pla
 | 1 | **Italian translation** on translate.wordpress.org | Ready, half done | Nothing — 51/116 strings are approved, 65 remain; a language pack is built at 90% | below |
 | 2 | **Exclusion scanner** | Parked, designed, not started | A real content corpus to point it at | [exclusion-scanner-plan.md](exclusion-scanner-plan.md) |
 | 3 | **Shared slugs on Polylang Pro** — does the `.md` route follow the language when translations share a slug | Unmeasured | A Polylang Pro (or WPML) install; neither staging site has one | [evaluations.md](evaluations.md) |
-| 4 | **Cache Check** — a Diagnostics tab that observes what anonymous visits receive after a Markdown request (0.55.0) | In progress, branch `feature/cache-check-0.55.0` | The acceptance gates in the plan | [cache-check-plan.md](cache-check-plan.md) |
+| 4 | **Cache Check** — a Diagnostics tab that observes what anonymous visits receive after a Markdown request (0.55.0) | Implemented on branch `feature/cache-check-0.55.0`; pure suite and Docker lab pass | Review and merge; then the staging acceptance run, and **new listing screenshots before tagging** (the settings page gains a tab) | [cache-check-plan.md](cache-check-plan.md) |
 
 **1. Italian translation.** The plugin is live on wordpress.org, so the old
 blocker is gone. On translate.wordpress.org the `dev` project holds 116 strings:

@@ -41,6 +41,8 @@ curl -s -D - -o /dev/null https://example.com/my-post/
 
 The second must be `text/html`. If it comes back as Markdown, the cache stored the Markdown response and is handing it to everyone.
 
+The **Diagnostics** tab runs this kind of sequence for you from your own server and reports which cache answered: see [Checking your page cache](/troubleshooting/cache-check/).
+
 ## What is and is not at risk
 
 Worth being precise, because the two directions are not equally serious.

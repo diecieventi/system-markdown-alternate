@@ -4,7 +4,7 @@ Tags: markdown, ai, llm, content negotiation, content discovery
 Requires at least: 6.1
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.54.0
+Stable tag: 0.55.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,7 @@ It is built for the era of AI assistants, agents and technical scrapers that pre
 * **Optional `.md` hit counter** (off by default): counts the Markdown requests that reach the plugin, split bot vs other clients and by response type (full document, `304` revalidation, `HEAD`, other methods), with a further breakdown naming a few known AI crawlers (ClaudeBot, GPTBot, PerplexityBot, CCBot) among the bot total. Requests answered entirely by a cache or CDN are not counted. Privacy by design: only aggregate daily totals are stored — no IP addresses, no user-agent strings, no per-visitor data, no cookies, no external calls.
 * **Bricks pages get a real `.md`**: rendered through Bricks' own API (never re-implemented), with the same excluded-shortcode/excluded-class rules as everything else, plus a new "excluded builder elements" list for Bricks chrome (forms, nav menus, share bars, tables of contents, breadcrumbs). A post switched back to *Render with WordPress* is unaffected. Detection is per post, never per post type: a site that builds its pages with Bricks while its articles stay in the ordinary editor keeps every one of those articles.
 * **Other page builders are handled honestly**: a post rendered by Elementor, Divi, WPBakery, Oxygen, Beaver Builder or Breakdance has no Markdown representation — its content is not in `post_content`, or is there as the builder's own layout shortcodes — so it returns 404 instead of an empty or misleading document, and it stays out of the alternate links and the shortcodes.
+* **Cache Check** (Diagnostics tab): checks from your own server what anonymous visitors receive from a page after Markdown has been requested at its normal address, and which cache answered. A standard check that only asks for Markdown once a cache has shown it serves its saved copy, and an in-depth check, behind an explicit confirmation, for caches that report nothing. Runs only when you click it, stores nothing, and gives a plain-text report to send to your host.
 * **Admin panel** to choose which post types are exposed and to tune cache, exclusions and headers — no post type is exposed until you pick one. Each type shows what its published posts are actually built with (for example *12 Bricks, 3 Gutenberg*), so a page builder that costs you the Markdown version is visible before it surprises you.
 * **Shortcodes** `[sysmda_md_url]` (the Markdown URL), `[sysmda_md_download]` (a bare download link), and `[sysmda_md_actions]` (an opt-in Copy as Markdown split button with copy, new-tab view and download actions).
 * **Optional integrations**, shown only when the related plugin is active:
@@ -171,7 +172,9 @@ No. Some cache diagnostic tools — the *Check Caching* page of Proxy Cache Purg
 
 = How do I check my cache is not mixing HTML and Markdown? =
 
-Send three requests to the same permalink, in this order, and compare the `content-type` of each:
+The quickest way is the **Diagnostics** tab in Settings → Markdown Alternate: paste a page address and run the standard check. It tells you whether visitors still receive the web page after Markdown was requested at that address, and which cache answered. Its in-depth check also catches caches that report nothing, but can itself leave Markdown in such a cache, so it asks for confirmation and reminds you to clear every cache afterwards. [How to read the result](https://diecieventi.github.io/system-markdown-alternate/troubleshooting/cache-check/).
+
+To check by hand instead, send three requests to the same permalink, in this order, and compare the `content-type` of each:
 
 `curl -sI -A "Mozilla/5.0" -H "Accept: text/markdown" https://example.com/my-post/`
 `curl -sI -A "Mozilla/5.0" -H "Accept: text/html" https://example.com/my-post/`
@@ -198,6 +201,11 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 
 == Changelog ==
 
+= 0.55.0 =
+
+* **New: Cache Check, in a Diagnostics tab.** Paste a page address and the plugin checks, from your own server, whether visitors still receive the web page after Markdown has been requested at that address — the problem a cache that ignores `Vary` and `no-store` can cause. The standard check asks for Markdown at the page only after a cache has shown it serves its saved copy; the in-depth check always does, after you confirm, and reminds you to clear every cache afterwards. Five plain checks, the next step to take, and a report to copy for your host.
+* Nothing runs automatically, nothing is stored, and no setting changes. With the hit counter on, the check's Markdown requests are counted as bot traffic.
+
 = 0.54.0 =
 
 * **Hit counter: requests by response type.** The counter now also shows how each Markdown request was answered — full document, `304` revalidation, `HEAD`, or another method — so you can see how much of the total is real document traffic. Requests counted before this version appear as "Unclassified" until they age out of the 30-day window.
@@ -210,13 +218,12 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 * New FAQ entries: running the plugin on **WP Engine** (with the redirect workaround a user shared on the support forum), and why a cache-checking plugin may warn about the `Vary: Accept` header.
 * The guide for "Markdown negotiation returns HTML" now covers nginx, Varnish, CDNs and Cloudflare, includes a message you can send to your host's support, and corrects two statements about caches that were too absolute.
 
-= 0.53.1 =
-
-* Fixed: right after the plugin was updated, the very first request for a page's Markdown could still tell a client that revalidates by date that its copy was current, so that client kept the version from before the update. `0.51.0` made an update count as a change, but only from the second request on; it now counts from the first. Nothing to do after updating.
-
 [View the full changelog](https://github.com/diecieventi/system-markdown-alternate/blob/main/CHANGELOG.md)
 
 == Upgrade Notice ==
+
+= 0.55.0 =
+New Diagnostics tab: a Cache Check that shows whether visitors still get the web page after Markdown is requested at its address. It runs only when you click it and stores nothing. Nothing to do after updating.
 
 = 0.54.0 =
 The optional hit counter now splits requests by response type (full document, 304, HEAD, other) and labels non-bot requests "Other clients". Existing counts are kept; older days show as Unclassified. Nothing to do after updating.

@@ -610,9 +610,10 @@ The v1 scope is done and widely exceeded. Implemented:
   purge-all on change, shows the rules to copy manually when `.htaccess` is
   not writable, and is removed on uninstall. When LiteSpeed is detected and
   the option is off, the panel shows an explicit "recommended on LiteSpeed"
-  notice (whether a host honours `Vary` cannot be detected automatically —
-  the rejected self-test decision stands — so the safe default when unsure
-  is to enable); the `readme.txt` FAQ documents the manual curl diagnostic.
+  notice (whether a host honours `Vary` is never detected automatically —
+  the Cache Check of `0.55.0` can show it, but only on an administrator's
+  click and for one page — so the safe default when unsure is to enable);
+  the `readme.txt` FAQ documents the manual curl diagnostic.
 - **`.md` hit counter** (`HitCounter`; opt-in "Count `.md` requests" checkbox
   in Advanced, default off): counts how many times the `.md` endpoint is
   served — `200` **and** `304` (an access is an access), both the `.md`
@@ -934,6 +935,23 @@ The v1 scope is done and widely exceeded. Implemented:
   whose type is not `text/markdown` is refused rather than copied as HTML. The
   whole shortcode is in `ShortcodeCleaner::ALWAYS_EXCLUDED`: interface chrome
   never enters the `.md`.
+- **Cache Check** (`0.55.0`, Diagnostics tab, `docs/cache-check-plan.md`):
+  observes what anonymous visitors receive from one page after Markdown was
+  requested at its normal address — eight serial loopback requests in three
+  admin-AJAX phases (A: visit, `.md`, repeat visit; B: Markdown at the page,
+  two visits; C: two visits with a browser's `Accept`). A standard check with
+  the HIT guard and an in-depth one behind per-run consent; see the durable
+  decision. Pure logic in `CacheResponseInspector` (layers, reuse, the guard,
+  body classification, the two wrong-page signals) and `CacheCheckVerdict`
+  (five checks, findings grouped by a stable code, red > amber > info >
+  green, a skipped phase B never green); `CacheCheckRunner` owns the sequence,
+  the signed state (HMAC bound to site, user, session, page and check type,
+  120 s) and the transport; `CacheCheckAdmin` the tab and the two AJAX
+  endpoints. The panel is printed **after** the settings `</form>` so Enter in
+  its address field submits nothing; `admin-settings.js` fires a `sysmda:tab`
+  event so the examples load on first opening. Writes nothing, reads no
+  option beyond the saved settings, adds no filter. Exercised end to end by the
+  Docker lab in `tests/cache-lab/` (outside the plugin package).
 - **GenerateBlocks Dynamic Tag** `{{sysmda_md_url}}`: self-registers when GB 2.x is
   active (no toggle).
 - `uninstall.php` (removes `sysmda_*` options + transients + the LiteSpeed
@@ -1702,11 +1720,53 @@ decisions*; this section is only about where the open work is written down.
   entries cached before activation carry no `Vary` and produce ghost behaviour
   that is very hard to diagnose. Purge-all via the LSCWP API
   (`litespeed_purge_all`, no-op when LSCWP is absent).
-- **NO Vary self-test diagnostic** (decided, do not propose again): with the
-  no-cache invariant above, whether the host honours `Vary` is irrelevant to
-  safety; the test would be informational only and would depend on loopback
-  HTTP requests, already rejected as unreliable behind WAF/proxies (same
-  reason they were removed from the conflict detector).
+- **The Cache Check: an explicit, observational check, never an automatic
+  one** (decided December 2026, `0.55.0` — **replaces** "NO Vary self-test
+  diagnostic", which said the test would be informational only and rejected
+  loopback requests as unreliable behind WAF/proxies). Both halves of the old
+  argument still hold, and the decision is built around them rather than
+  against them: the no-cache invariant is unchanged and the check decides
+  nothing — no setting, no header, no `.htaccess` rule depends on its result;
+  and the loopback route is stated as a limit in every result, never presented
+  as the visitor's route. What changed is the demand: a December 2026 report on
+  the wordpress.org forum (WP Engine) showed a cache that may ignore `Vary`
+  *and* `no-store`, the one case where the invariant's protection does not hold
+  and the harmful direction — Markdown served to a visitor — becomes possible.
+  A site owner had no way to see it short of the manual `curl` sequence. Three
+  rules carry the design:
+  - **It runs only on an administrator's click**, from the Diagnostics tab,
+    never on a schedule, on activation or on a settings save — so it is not the
+    conflict-detector shape the old loopback rejection was about.
+  - **The standard check keeps the HIT guard**
+    (`CacheResponseInspector::guard_allows()`): it requests Markdown at the
+    normal address only after a repeat visit showed a cache serving a stored
+    copy, because a cache that already holds the HTML cannot store the Markdown
+    in its place. "Every layer must show reuse" was the first wording and it is
+    wrong in the commonest setup: Cloudflare reports `DYNAMIC` in front of a
+    host cache that reports `HIT`. A layer that does not store the response
+    (`DYNAMIC`, `BYPASS`, `PASS`) does not block; one that could have stored it
+    without serving it (`MISS`, `EXPIRED`, a forwarded `Cache-Status` member)
+    does; indirect signals (`Age`, two `X-Varnish` IDs) never qualify alone. A
+    residual remains and is documented rather than hidden: with two layers, an
+    outer one honouring `Vary` can pass the guard while an inner one ignoring
+    it stores the Markdown. Phase C, sending a browser's `Accept` the outer
+    layer has not stored yet, is what exposes it.
+  - **The in-depth check accepts the contamination risk, behind per-run
+    consent** checked server-side on every phase: it requests Markdown at the
+    normal address with no evidence of reuse, which is the only way to see a
+    silent cache store it — and the way to make it do so. Visitors could then
+    receive Markdown until every cache is purged. The maintainer accepted that
+    for a technical audience on the condition that the risk is stated before
+    consent and a purge reminder follows every run that may have sent the
+    request, interrupted runs included.
+  Two transport details are load-bearing and were each seen to fire in the lab
+  (`tests/cache-lab/`, gate A11): `Accept-Encoding` is never set by hand, and
+  `CacheCheckRetryGuard` stops WordPress's curl transport from silently
+  re-sending a request after `CURLE_BAD_CONTENT_ENCODING` — a second R4 would
+  be a second Markdown request at the normal address, with nothing in the
+  response to show it happened. Accepted and documented: the check's `.md` and
+  negotiated requests are counted by the hit counter as bot traffic, and a
+  signed phase state can be replayed until it expires (two minutes).
 - **The `.htaccess` block bypasses the page cache on Markdown negotiation and on
   nothing else** (decided July 2026, `0.30.0` — prompted by the "never key on a
   raw `Accept`" argument in `acceptmarkdown.com/guides/caching-cdn`): the second
@@ -2179,6 +2239,7 @@ should assert `home_url()` first and refuse otherwise; it costs one line.
 ├── bin/build.sh                  ← builds DIST/system-markdown-alternate.zip
 ├── bin/release-tag.sh            ← creates + pushes missing release tags (run by the Release tag workflow; also usable locally)
 ├── bin/docs-audit.php            ← on-demand report of where the documentation lags the plugin
+├── tests/cache-lab/              ← Docker lab for the Cache Check: WordPress behind Varnish/nginx/codec layers (NOT shipped)
 ├── DIST/                         ← build output of bin/build.sh (NOT versioned)
 ├── docs/                         ← public contracts, the backlog, plans and operational notes
 │   ├── STATUS.md                 ← THE BACKLOG: every open item, its state and what unblocks it (the only place a status lives)
@@ -2190,6 +2251,7 @@ should assert `home_url()` first and refuse otherwise; it costs one line.
 │   ├── exclusion-scanner-plan.md
 │   ├── markdown-fidelity-plan.md ← table grids and label escaping (shipped; kept as the record)
 │   ├── review-followup-plan.md   ← what the 0.50.0 external review found, and the reasoning behind each fix
+│   ├── cache-check-plan.md       ← the Cache Check (0.55.0): design, guard, acceptance gates
 │   └── page-builders-plan.md
 ├── documentation/                ← user documentation site, Astro Starlight (NOT shipped)
 │   ├── README.md                 ← audience split, link rules, how to write an article
@@ -2209,6 +2271,7 @@ should assert `home_url()` first and refuse otherwise; it costs one line.
     ├── assets/admin-settings.js        ← tab client-side (vanilla, progressive enhancement)
     ├── assets/md-actions.css           ← minimal reader-action UI (shortcode pages only)
     ├── assets/md-actions.js            ← copy + disclosure + viewport placement (shortcode pages only)
+    ├── assets/cache-check.{css,js}     ← Diagnostics tab (settings screen only)
     ├── tests/run-tests.php             ← pure-logic tests (php tests/run-tests.php, no WP/PHPUnit)
     └── src/
         ├── Plugin.php              ← bootstrap, registers hooks and dependencies
@@ -2232,6 +2295,11 @@ should assert `home_url()` first and refuse otherwise; it costs one line.
         ├── AcfIntegration.php      ← subtitle + TL;DR (preamble); ACF source fields
         ├── MetaFields.php          ← generic post-meta content (panel key list; emit() shared with AcfIntegration)
         ├── HitCounter.php          ← opt-in .md hit counter (aggregate daily bot/human + response-type buckets)
+        ├── CacheCheckAdmin.php     ← Diagnostics tab: panel (after the settings form), assets, AJAX run/examples
+        ├── CacheCheckRunner.php    ← Cache Check sequence (phases A/B/C), signed state, loopback transport
+        ├── CacheCheckRetryGuard.php ← stops curl from silently re-sending a check request
+        ├── CacheResponseInspector.php ← pure: cache layers, reuse, the HIT guard, body format, wrong-page signals
+        ├── CacheCheckVerdict.php   ← pure: five checks, findings by code, overall level
         ├── AdminSettings.php       ← settings page (Settings API)
         ├── LiteSpeedCompat.php     ← LiteSpeed page-cache compatibility (no-cache signals + optional .htaccess rules, locked/atomic writes)
         ├── Shortcodes.php          ← [sysmda_md_url] + [sysmda_md_download] (resolve_post() is shared, public static)
@@ -3029,6 +3097,21 @@ Test posts:
     `other`. Every request moves bot + human by exactly one, and a fully typed
     day sums to that total. A `404`, a `406` and an HTML page move nothing; with
     the counter off, nothing is written. Bodies and headers unchanged.
+
+29. **Cache Check (`0.55.0`).** On the settings page the Diagnostics tab sits
+    right of Advanced and wraps with the others on a phone; pressing Enter in
+    its address field submits nothing, and with JavaScript off it shows one
+    sentence while every other tab still saves. The examples list offers one
+    entry per enabled type, never the front page. A standard check on a
+    host whose cache reports a `HIT` on the repeat visit runs all eight steps;
+    on one that reports nothing, the access log shows **no** request with
+    `Accept: text/markdown` at the permalink, and the result is blue, never
+    green. The in-depth check refuses to start without the box ticked and
+    shows the purge reminder from the start. Copy report gives plain text with
+    no cookie, nonce or body. Run the Docker lab (`bash tests/cache-lab/run.sh`,
+    then `NEGATIVE=hit-guard` and `NEGATIVE=retry-guard`) whenever the inspector,
+    the guard, the runner or the transport changes: the two negative controls
+    must fail the way `expect.py` says, or the guards are not what is passing.
 
 Always verify: `Content-Type: text/markdown; charset=utf-8`,
 `X-Robots-Tag: noindex, follow`; no private/draft/non-enabled content exposed.
