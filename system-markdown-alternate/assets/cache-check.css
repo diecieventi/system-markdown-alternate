@@ -1,0 +1,217 @@
+/*
+ * System Markdown Alternate — Cache Check (Diagnostics tab).
+ * Scoped under .sysmda-settings-page .sysmda-cc; native WordPress palette.
+ */
+
+.sysmda-settings-page .sysmda-cc {
+	--sysmda-cc-pass: #00a32a;
+	--sysmda-cc-warn: #dba617;
+	--sysmda-cc-fail: #d63638;
+	--sysmda-cc-info: #2271b1;
+	max-width: 820px;
+	overflow-wrap: anywhere;
+}
+
+.sysmda-settings-page .sysmda-cc__field {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.sysmda-settings-page .sysmda-cc__field label {
+	flex: 1 0 100%;
+	font-weight: 600;
+}
+
+.sysmda-settings-page .sysmda-cc__field input[type="url"] {
+	flex: 1 1 22rem;
+	min-width: 0;
+}
+
+.sysmda-settings-page .sysmda-cc__field select {
+	flex: 0 1 18rem;
+	max-width: 100%;
+}
+
+.sysmda-settings-page .sysmda-cc__option {
+	margin-top: 18px;
+	padding-top: 14px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.sysmda-settings-page .sysmda-cc__option h3 {
+	margin: 0 0 6px;
+	font-size: 14px;
+}
+
+.sysmda-settings-page .sysmda-cc__option p {
+	max-width: 70ch;
+}
+
+.sysmda-settings-page .sysmda-cc__option--deep label {
+	font-weight: 600;
+}
+
+.sysmda-settings-page .sysmda-cc__reminder {
+	margin: 16px 0;
+	padding: 10px 14px;
+	border-left: 4px solid var(--sysmda-cc-warn);
+	background: #fcf9e8;
+	font-weight: 600;
+}
+
+.sysmda-settings-page .sysmda-cc__status:empty {
+	display: none;
+}
+
+.sysmda-settings-page .sysmda-cc__report {
+	margin-top: 12px;
+}
+
+.sysmda-settings-page .sysmda-cc__report:focus {
+	outline: none;
+}
+
+.sysmda-settings-page .sysmda-cc__summary {
+	padding: 12px 16px;
+	border-left: 4px solid var(--sysmda-cc-info);
+	background: #f0f6fc;
+}
+
+.sysmda-settings-page .sysmda-cc__summary--pass {
+	border-color: var(--sysmda-cc-pass);
+	background: #edfaef;
+}
+
+.sysmda-settings-page .sysmda-cc__summary--warn {
+	border-color: var(--sysmda-cc-warn);
+	background: #fcf9e8;
+}
+
+.sysmda-settings-page .sysmda-cc__summary--fail {
+	border-color: var(--sysmda-cc-fail);
+	background: #fcf0f1;
+}
+
+.sysmda-settings-page .sysmda-cc__summary h3 {
+	margin: 0 0 6px;
+	font-size: 15px;
+}
+
+.sysmda-settings-page .sysmda-cc__summary p {
+	margin: 4px 0 0;
+}
+
+.sysmda-settings-page .sysmda-cc__meta {
+	color: #50575e;
+	font-size: 12px;
+}
+
+.sysmda-settings-page .sysmda-cc h4 {
+	margin: 18px 0 6px;
+}
+
+.sysmda-settings-page .sysmda-cc__checks,
+.sysmda-settings-page .sysmda-cc__issues {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sysmda-settings-page .sysmda-cc__check {
+	display: grid;
+	grid-template-columns: 9rem 1fr;
+	gap: 2px 12px;
+	padding: 6px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.sysmda-settings-page .sysmda-cc__check-text {
+	grid-column: 2;
+	color: #50575e;
+}
+
+.sysmda-settings-page .sysmda-cc__state {
+	grid-row: span 2;
+	font-weight: 600;
+}
+
+.sysmda-settings-page .sysmda-cc__check--pass .sysmda-cc__state {
+	color: #007017;
+}
+
+.sysmda-settings-page .sysmda-cc__check--warn .sysmda-cc__state {
+	color: #996800;
+}
+
+.sysmda-settings-page .sysmda-cc__check--fail .sysmda-cc__state {
+	color: #b32d2e;
+}
+
+.sysmda-settings-page .sysmda-cc__check--unknown .sysmda-cc__state,
+.sysmda-settings-page .sysmda-cc__check--neutral .sysmda-cc__state {
+	color: #50575e;
+}
+
+.sysmda-settings-page .sysmda-cc__issue {
+	margin: 4px 0;
+	padding-left: 12px;
+	border-left: 3px solid var(--sysmda-cc-info);
+}
+
+.sysmda-settings-page .sysmda-cc__issue--warn {
+	border-color: var(--sysmda-cc-warn);
+}
+
+.sysmda-settings-page .sysmda-cc__issue--fail {
+	border-color: var(--sysmda-cc-fail);
+}
+
+.sysmda-settings-page .sysmda-cc__details {
+	margin-top: 16px;
+}
+
+.sysmda-settings-page .sysmda-cc__details summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.sysmda-settings-page .sysmda-cc__details summary:focus-visible {
+	outline: 2px solid var(--sysmda-cc-info);
+	outline-offset: 2px;
+}
+
+.sysmda-settings-page .sysmda-cc__steps pre {
+	margin: 4px 0 10px;
+	padding: 8px 10px;
+	background: #f6f7f7;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-size: 12px;
+}
+
+.sysmda-settings-page .sysmda-cc__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	margin-top: 14px;
+}
+
+.sysmda-settings-page .sysmda-cc__copy {
+	width: 100%;
+	margin-top: 8px;
+}
+
+@media screen and ( max-width: 600px ) {
+	.sysmda-settings-page .sysmda-cc__check {
+		grid-template-columns: 1fr;
+	}
+
+	.sysmda-settings-page .sysmda-cc__check-text,
+	.sysmda-settings-page .sysmda-cc__state {
+		grid-column: 1;
+		grid-row: auto;
+	}
+}

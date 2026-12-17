@@ -47,6 +47,11 @@
 				t.focus();
 			}
 		} );
+		// Lets a panel react to being shown (the Diagnostics tab loads its
+		// examples on first opening). Fired on the initial activation too.
+		if ( 'function' === typeof window.CustomEvent ) {
+			root.dispatchEvent( new window.CustomEvent( 'sysmda:tab', { detail: { id: id } } ) );
+		}
 		if ( store ) {
 			try {
 				window.sessionStorage.setItem( 'sysmdaActiveTab', id );

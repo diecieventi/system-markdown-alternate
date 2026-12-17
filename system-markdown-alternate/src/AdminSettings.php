@@ -1610,6 +1610,7 @@ class AdminSettings {
 							);
 							++$i;
 						}
+						CacheCheckAdmin::render_tab_link();
 						?>
 					</nav>
 				<?php endif; ?>
@@ -1645,6 +1646,11 @@ class AdminSettings {
 					</main>
 				</div>
 			</form>
+			<?php
+			// Outside the form on purpose: Enter in the check's address field
+			// must not submit the settings (see CacheCheckAdmin).
+			CacheCheckAdmin::render_panel();
+			?>
 		</div>
 		<?php
 	}

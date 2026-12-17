@@ -121,7 +121,7 @@ final class CacheCheckVerdict {
 			$issues[ $i ]['text']  = self::issue_text( $issue['code'] );
 		}
 
-		list( $title, $next ) = self::headline( $level, $found, $rows );
+		list( $title, $next ) = self::headline( $level, $found, $rows, $finished );
 
 		return array(
 			'level'              => $level,
@@ -265,7 +265,7 @@ final class CacheCheckVerdict {
 		return 'pass';
 	}
 
-	private static function headline( string $level, array $found, array $rows ): array {
+	private static function headline( string $level, array $found, array $rows, bool $finished ): array {
 		switch ( $level ) {
 			case 'fail':
 				return array(
@@ -282,6 +282,13 @@ final class CacheCheckVerdict {
 					__( 'No problem detected during this check', 'system-markdown-alternate' ),
 					__( 'This covers only this address, these visits and the route your server took to reach its own site. Visitors may reach the site through a different route.', 'system-markdown-alternate' ),
 				);
+		}
+
+		if ( ! $finished && isset( $rows['R1']['kind'] ) && 'html' === $rows['R1']['kind'] ) {
+			return array(
+				__( 'The check did not finish', 'system-markdown-alternate' ),
+				__( 'Only part of the visits returned, so no result is given for the rest. Run the check again; if Markdown may have been requested at the normal address, clear the page caches first.', 'system-markdown-alternate' ),
+			);
 		}
 
 		if ( isset( $found['guard_skipped'] ) ) {
