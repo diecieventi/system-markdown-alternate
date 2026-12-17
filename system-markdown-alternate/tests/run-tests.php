@@ -683,6 +683,7 @@ require __DIR__ . '/../src/MetaFields.php';
 require __DIR__ . '/../src/CacheResponseInspector.php';
 require __DIR__ . '/../src/CacheCheckVerdict.php';
 require __DIR__ . '/../src/CacheCheckRunner.php';
+require __DIR__ . '/../src/CacheCheckRetryGuard.php';
 
 // Declared inside the plugin's namespace, so it shadows the built-in header()
 // for the classes above and makes the emitted response headers assertable.
@@ -6915,6 +6916,13 @@ $sysmda_cc_guard = array(
 	'a STALE response'                             => array( array( 'x-cache-status' => 'STALE' ), false ),
 	'only a pass-through layer'                    => array( array( 'cf-cache-status' => 'DYNAMIC' ), false ),
 	'a forwarded Cache-Status member'              => array( array( 'cache-status' => 'cdn; hit, origin; fwd=miss' ), false ),
+	// RFC 9211 names may be quoted strings: hiding the quoted text dropped the
+	// forwarded member and let the guard pass (Codex, PR #170).
+	'a quoted forwarded Cache-Status member'       => array( array( 'cache-status' => '"origin"; fwd=uri-miss, edge; hit' ), false ),
+	'a quoted name with an escaped quote, forwarded' => array( array( 'cache-status' => '"a\\"b"; fwd=miss, edge; hit' ), false ),
+	'a quoted Cache-Status HIT'                    => array( array( 'cache-status' => '"edge"; hit' ), true ),
+	'separators inside a quoted detail'            => array( array( 'cache-status' => 'edge; hit; detail="a, b; fwd=x"' ), true ),
+	'an unterminated quote in Cache-Status'        => array( array( 'cache-status' => '"origin; fwd=miss, edge; hit' ), false ),
 	'no cache headers at all'                      => array( array(), false ),
 );
 foreach ( $sysmda_cc_guard as $sysmda_label => $sysmda_case ) {

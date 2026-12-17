@@ -137,6 +137,59 @@ final class CacheResponseInspector {
 	}
 
 	/**
+	 * Splits on a separator that stands outside quoted strings, keeping the
+	 * quoted text. An unterminated quote makes the whole value unusable, as in
+	 * outside_quotes().
+	 *
+	 * @return string[]
+	 */
+	public static function split_outside_quotes( string $raw, string $separator ): array {
+		$parts   = array();
+		$current = '';
+		$quoted  = false;
+		$escape  = false;
+
+		for ( $i = 0, $n = strlen( $raw ); $i < $n; ++$i ) {
+			$c = $raw[ $i ];
+
+			if ( $escape ) {
+				$escape = false;
+			} elseif ( $quoted && '\\' === $c ) {
+				$escape = true;
+			} elseif ( '"' === $c ) {
+				$quoted = ! $quoted;
+			} elseif ( ! $quoted && $separator === $c ) {
+				$parts[] = $current;
+				$current = '';
+				continue;
+			}
+
+			$current .= $c;
+		}
+
+		if ( $quoted ) {
+			return array();
+		}
+
+		$parts[] = $current;
+
+		return $parts;
+	}
+
+	/**
+	 * A token or an RFC 8941 quoted string, as plain text.
+	 */
+	private static function unquote( string $value ): string {
+		$value = trim( $value, " \t" );
+
+		if ( strlen( $value ) >= 2 && '"' === $value[0] && '"' === substr( $value, -1 ) ) {
+			return trim( stripslashes( substr( $value, 1, -1 ) ) );
+		}
+
+		return $value;
+	}
+
+	/**
 	 * Whether a list header (Vary, Cache-Control) carries a token, case
 	 * insensitively, outside quoted strings.
 	 */
@@ -223,11 +276,14 @@ final class CacheResponseInspector {
 			);
 		}
 
-		// RFC 9211: one member per cache, `name; hit` or `name; fwd=reason`.
+		// RFC 9211: one member per cache, `name; hit` or `name; fwd=reason`. The
+		// name may be a quoted string, so the separators are found outside
+		// quotes while the quoted text is kept: hiding it, as outside_quotes()
+		// does, dropped a quoted forwarding member and let the guard pass.
 		if ( isset( $headers['cache-status'] ) ) {
-			foreach ( explode( ',', self::outside_quotes( $headers['cache-status'] ) ) as $member ) {
-				$params = array_map( 'trim', explode( ';', $member ) );
-				$name   = trim( array_shift( $params ), " \t\"" );
+			foreach ( self::split_outside_quotes( $headers['cache-status'], ',' ) as $member ) {
+				$params = array_map( 'trim', self::split_outside_quotes( $member, ';' ) );
+				$name   = self::unquote( (string) array_shift( $params ) );
 
 				if ( '' === $name ) {
 					continue;
