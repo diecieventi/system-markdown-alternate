@@ -289,10 +289,15 @@ final class CacheResponseInspector {
 					continue;
 				}
 
+				// `hit` is a Structured Fields boolean: `hit=?0` says, explicitly,
+				// that this cache did not serve the response, which is a miss for
+				// the guard and not an absence of state it may step over.
 				$states = array();
 				foreach ( $params as $param ) {
 					if ( preg_match( '/^hit(?:=\?1)?$/i', $param ) ) {
 						$states[] = 'HIT';
+					} elseif ( preg_match( '/^hit=\?0$/i', $param ) ) {
+						$states[] = 'MISS';
 					} elseif ( preg_match( '/^fwd=/i', $param ) ) {
 						$states[] = 'FORWARDED';
 					}
@@ -455,7 +460,7 @@ final class CacheResponseInspector {
 			return 'unknown';
 		}
 
-		$html     = (bool) preg_match( '~^(?:<!--.*?-->\s*)*(?:<!doctype\s+html\b|<html\b|<head\b|<body\b)~is', substr( $text, 0, 16384 ) );
+		$html     = self::opens_as_html( $text );
 		$markdown = (bool) preg_match( '/^(?:---\r?\n|#{1,6}[ \t]+\S)/', $text );
 
 		if ( 'text/markdown' === $mime ) {
@@ -471,6 +476,33 @@ final class CacheResponseInspector {
 		}
 
 		return $markdown ? 'mismatch' : 'unknown';
+	}
+
+	/**
+	 * Whether the text opens like an HTML document once any leading comments
+	 * are skipped. The whole body is read, with no sampling cutoff: a long
+	 * comment in front of the doctype (a cache or optimiser banner) must not
+	 * turn an HTML page into "unknown", or an HTML body labelled as Markdown
+	 * into "markdown". The comments are skipped with strpos(), not with a
+	 * lazy pattern, so a body of a megabyte cannot exhaust the PCRE
+	 * backtracking limit and quietly read as "not HTML".
+	 */
+	public static function opens_as_html( string $text ): bool {
+		$offset = 0;
+		$length = strlen( $text );
+
+		while ( $offset < $length && 0 === substr_compare( $text, '<!--', $offset, 4 ) ) {
+			$end = strpos( $text, '-->', $offset + 4 );
+
+			if ( false === $end ) {
+				return false;
+			}
+
+			$offset  = $end + 3;
+			$offset += strspn( $text, " \t\r\n\f", $offset );
+		}
+
+		return 1 === preg_match( '~(?:<!doctype\s+html\b|<html\b|<head\b|<body\b)~iA', substr( $text, $offset, 64 ) );
 	}
 
 	/**
@@ -499,14 +531,11 @@ final class CacheResponseInspector {
 	 * @return array{wrong_page:bool,login:bool}
 	 */
 	public static function page_signals( string $body, int $post_id ): array {
-		$marker = null;
+		$marker = self::page_marker( $body );
 
-		if ( preg_match( '~<body\b[^>]*?\bclass\s*=\s*(["\'])(.*?)\1~is', $body, $m )
-			&& preg_match( '/(?:^|\s)(?:postid|page-id)-(\d+)(?:\s|$)/', $m[2], $n ) ) {
-			$marker = (int) $n[1];
-		}
-
-		$form = (bool) preg_match( '~<form\b[^>]*\bid\s*=\s*(["\']?)loginform\1[\s>/]~i', $body );
+		// The attribute name must stand on its own: `\bid` also matched the
+		// end of `data-id`, and `\bclass` the end of `data-class`.
+		$form = (bool) preg_match( '~<form(?=[\s>/])[^>]*\sid\s*=\s*(["\']?)loginform\1[\s>/]~i', $body );
 
 		return array(
 			'wrong_page' => null !== $marker && $marker !== $post_id,
@@ -515,13 +544,25 @@ final class CacheResponseInspector {
 	}
 
 	/**
+	 * The post a body `postid-N` / `page-id-N` class names, or null.
+	 */
+	public static function page_marker( string $body ): ?int {
+		if ( preg_match( '~<body(?=[\s>/])[^>]*?\sclass\s*=\s*(["\'])(.*?)\1~is', $body, $m )
+			&& preg_match( '/(?:^|\s)(?:postid|page-id)-(\d+)(?:\s|$)/', $m[2], $n ) ) {
+			return (int) $n[1];
+		}
+
+		return null;
+	}
+
+	/**
 	 * Builds the observation for one response.
 	 *
 	 * @param int                  $status  HTTP status (0 = no response).
 	 * @param array<string,string> $headers Lower-case name => value.
-	 * @param string               $body    Decoded body, possibly cut at $limit.
+	 * @param string               $body    Decoded body. The transport is asked for one byte more than $limit, so a body longer than $limit was cut, and one of exactly $limit is complete.
 	 * @param int                  $post_id The post being checked.
-	 * @param int                  $limit   The response size limit in force.
+	 * @param int                  $limit   The largest body read in full.
 	 * @return array
 	 */
 	public static function inspect( int $status, array $headers, string $body, int $post_id, int $limit ): array {
@@ -535,7 +576,8 @@ final class CacheResponseInspector {
 			'no_store'   => self::has_token( isset( $headers['cache-control'] ) ? $headers['cache-control'] : '', 'no-store' ),
 			'wrong_page' => false,
 			'login'      => false,
-			'truncated'  => $limit > 0 && strlen( $body ) >= $limit,
+			'truncated'  => $limit > 0 && strlen( $body ) > $limit,
+			'incomplete' => false,
 			'unreadable' => false,
 			'headers'    => self::display_headers( $headers ),
 		);
@@ -549,6 +591,10 @@ final class CacheResponseInspector {
 
 		if ( 'html' === $row['kind'] ) {
 			$row = array_merge( $row, self::page_signals( $body, $post_id ) );
+
+			// A page cut before the end with no post marker could still hold a
+			// login form past the cut: what the visitor got cannot be confirmed.
+			$row['incomplete'] = $row['truncated'] && null === self::page_marker( $body );
 		}
 
 		return $row;

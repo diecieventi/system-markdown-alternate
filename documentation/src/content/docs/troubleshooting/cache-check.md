@@ -23,7 +23,7 @@ Both send ordinary anonymous requests from your server to its own site: no cooki
 
 **In-depth check.** Always asks for Markdown at the normal address, even when no cache says it is in use. That is the only way to see whether a silent cache stores Markdown, and it is also the risk: on a cache that ignores `Vary` and `Cache-Control`, **the check itself can put Markdown in place of the page**, and visitors would receive it until every page cache is cleared. It asks for confirmation on every run. Use a page with little traffic, and clear every page cache afterwards — your WordPress cache plugin, your host's cache and your CDN.
 
-The plugin shows a reminder to clear the caches whenever Markdown was requested at the normal address, including when a check is interrupted.
+The plugin shows a reminder to clear the caches whenever Markdown was requested at the normal address, including when a check is interrupted. The reminder names the address and stays on screen until you reload the settings page, even if you change the address or run another check.
 
 ## Reading the result
 
@@ -38,7 +38,7 @@ The result leads with one line and a next step, then five checks:
 | Cache protection | Did the responses carry the cache instructions, and did they hold? |
 
 - **Green — no problem detected.** Every check passed and a cache was seen serving the page. It covers that page, those visits, and the route your server takes to reach its own site: visitors may reach it through a CDN your server bypasses.
-- **Blue — not determined.** Usually no cache reported anything in its headers, or the standard check skipped the Markdown request. Not a fault in itself. Run the in-depth check on a low-traffic page, or follow the manual check in [Markdown negotiation returns HTML](/troubleshooting/negotiation-returns-html/#checking-the-other-direction).
+- **Blue — not determined.** Usually no cache reported anything in its headers, or the standard check skipped the Markdown request. It is also blue when a visit gave no answer the check could use — an error, a timeout, or a page too large to read in full — and the findings name that visit. Not a fault in itself. Run the in-depth check on a low-traffic page, or follow the manual check in [Markdown negotiation returns HTML](/troubleshooting/negotiation-returns-html/#checking-the-other-direction).
 - **Amber — something needs attention.** Visitors received the web page, but something is off: Markdown requests at the page got HTML (a cache answered first), a response lacked `Vary: Accept` or `no-store`, or a login screen came back instead of the page.
 - **Red — a visit received Markdown.** Clear every page cache now, then open the page in a private window. The fixes are in [Markdown negotiation returns HTML](/troubleshooting/negotiation-returns-html/#fixes).
 

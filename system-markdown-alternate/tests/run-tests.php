@@ -6923,6 +6923,12 @@ $sysmda_cc_guard = array(
 	'a quoted Cache-Status HIT'                    => array( array( 'cache-status' => '"edge"; hit' ), true ),
 	'separators inside a quoted detail'            => array( array( 'cache-status' => 'edge; hit; detail="a, b; fwd=x"' ), true ),
 	'an unterminated quote in Cache-Status'        => array( array( 'cache-status' => '"origin; fwd=miss, edge; hit' ), false ),
+	// `hit` is a Structured Fields boolean: `hit=?0` is an explicit miss, not
+	// a layer with nothing to say (DeepSeek review, PR #170).
+	'hit=?0 alone'                                 => array( array( 'cache-status' => 'origin; hit=?0' ), false ),
+	'a HIT next to another layer\'s hit=?0'        => array( array( 'cache-status' => 'edge; hit, origin; hit=?0' ), false ),
+	'hit=?0 together with fwd'                     => array( array( 'cache-status' => 'edge; hit, origin; hit=?0; fwd=miss' ), false ),
+	'hit=?1 is a HIT'                              => array( array( 'cache-status' => 'edge; hit=?1' ), true ),
 	'no cache headers at all'                      => array( array(), false ),
 );
 foreach ( $sysmda_cc_guard as $sysmda_label => $sysmda_case ) {
@@ -6945,10 +6951,24 @@ $sysmda_cc_kinds = array(
 	'a compressed body'              => array( 'text/html', "\x1f\x8b\x08\x00abc", 'unknown' ),
 	'an empty body'                  => array( 'text/html', '', 'unknown' ),
 	'JSON'                           => array( 'application/json', '{"a":1}', 'unknown' ),
+	// No sampling cutoff: a long banner comment in front of the doctype used to
+	// hide the HTML past 16 KB (DeepSeek review, PR #170).
+	'HTML after a 20 KB comment'     => array( 'text/html', '<!--' . str_repeat( 'a', 20000 ) . "-->\n<!DOCTYPE html><html>", 'html' ),
+	'Markdown label on HTML after a 20 KB comment' => array( 'text/markdown', '<!--' . str_repeat( 'a', 20000 ) . "-->\n<!DOCTYPE html><html>", 'mismatch' ),
+	'HTML after a thousand comments' => array( 'text/html', str_repeat( "<!-- c -->\n", 1000 ) . '<html>', 'html' ),
+	'an unterminated comment'        => array( 'text/html', '<!-- open <html>', 'unknown' ),
 );
 foreach ( $sysmda_cc_kinds as $sysmda_label => $sysmda_case ) {
 	check( "cache check: classify — {$sysmda_label}", $sysmda_case[2], CacheResponseInspector::classify( $sysmda_case[0], $sysmda_case[1] ) );
 }
+
+// About a megabyte of comments, the last one unterminated: no PCRE limit may
+// turn the answer into a silent "not HTML" for the wrong reason.
+$sysmda_body = str_repeat( '<!--' . str_repeat( 'x', 60 ) . "-->\n", 15000 ) . '<!-- open';
+check( 'cache check: classify — a megabyte of comments, the last unterminated', 'unknown', CacheResponseInspector::classify( 'text/html', $sysmda_body ) );
+check( 'cache check: classify — …without a PCRE error', PREG_NO_ERROR, preg_last_error() );
+$sysmda_body = str_repeat( '<!--' . str_repeat( 'x', 60 ) . "-->\n", 15000 ) . '<!DOCTYPE html><html>';
+check( 'cache check: classify — a megabyte of comments, then the doctype', 'html', CacheResponseInspector::classify( 'text/html', $sysmda_body ) );
 
 $sysmda_cc_pages = array(
 	'its own post'                      => array( '<html><body class="single postid-5 logged-out">', array( 'wrong_page' => false, 'login' => false ) ),
@@ -6957,6 +6977,11 @@ $sysmda_cc_pages = array(
 	'a login widget on its own page'    => array( '<html><body class="postid-5"><form id="loginform" method="post">', array( 'wrong_page' => false, 'login' => false ) ),
 	'no marker at all'                  => array( '<html><body class="home">', array( 'wrong_page' => false, 'login' => false ) ),
 	'postid-50 is not postid-5'         => array( '<html><body class="postid-50">', array( 'wrong_page' => true, 'login' => false ) ),
+	// `\bclass` and `\bid` also matched the end of `data-class` and `data-id`
+	// (DeepSeek review, PR #170).
+	'data-class is not class'           => array( '<html><body data-class="postid-7" class="postid-5">', array( 'wrong_page' => false, 'login' => false ) ),
+	'data-id is not id'                 => array( '<html><body class="home"><form data-id="loginform" id="search">', array( 'wrong_page' => false, 'login' => false ) ),
+	'class on its own line'             => array( "<html><body\nclass=\"page page-id-7\">", array( 'wrong_page' => true, 'login' => false ) ),
 );
 foreach ( $sysmda_cc_pages as $sysmda_label => $sysmda_case ) {
 	check( "cache check: page signals — {$sysmda_label}", $sysmda_case[1], CacheResponseInspector::page_signals( $sysmda_case[0], 5 ) );
@@ -6964,8 +6989,14 @@ foreach ( $sysmda_cc_pages as $sysmda_label => $sysmda_case ) {
 
 $sysmda_row = CacheResponseInspector::inspect( 403, array( 'content-type' => 'text/html' ), '<html>', 5, 1048576 );
 check( 'cache check: a non-200 response is never classified', 'unknown', $sysmda_row['kind'] );
+// The transport is asked for one byte more than the limit, so only a longer
+// body was cut; one of exactly the limit is complete (DeepSeek review, PR #170).
 $sysmda_row = CacheResponseInspector::inspect( 200, array( 'content-type' => 'text/html' ), '<html>' . str_repeat( 'a', 94 ), 5, 100 );
-check( 'cache check: a body at the size limit is reported as truncated', true, $sysmda_row['truncated'] );
+check( 'cache check: a body of exactly the size limit is complete', array( false, false ), array( $sysmda_row['truncated'], $sysmda_row['incomplete'] ) );
+$sysmda_row = CacheResponseInspector::inspect( 200, array( 'content-type' => 'text/html' ), '<html>' . str_repeat( 'a', 95 ), 5, 100 );
+check( 'cache check: a body past the size limit is truncated, and with no post marker incomplete', array( true, true ), array( $sysmda_row['truncated'], $sysmda_row['incomplete'] ) );
+$sysmda_row = CacheResponseInspector::inspect( 200, array( 'content-type' => 'text/html' ), '<html><body class="postid-5">' . str_repeat( 'a', 95 ), 5, 100 );
+check( 'cache check: …but a truncated page naming its post is not incomplete', array( true, false ), array( $sysmda_row['truncated'], $sysmda_row['incomplete'] ) );
 $sysmda_row = CacheResponseInspector::inspect( 200, array( 'content-type' => "text/html\r\nX-Injected: 1", 'set-cookie' => 'secret=1' ), '<html>', 5, 1048576 );
 check( 'cache check: only allowlisted headers are kept, control characters flattened', array( 'Content-Type' => 'text/html X-Injected: 1' ), $sysmda_row['headers'] );
 
@@ -7051,6 +7082,58 @@ check( 'cache check verdict: no observable cache is informational, not green', a
 
 $sysmda_v = CacheCheckVerdict::explain( array( 'R1' => array( 'status' => 0, 'kind' => 'unknown' ) ), false );
 check( 'cache check verdict: no first response means the check could not complete', array( 'info', 'no_response' ), array( $sysmda_v['level'], $sysmda_v['issues'][0]['code'] ) );
+
+// A truncated page whose post cannot be confirmed keeps the visitor check
+// open: a login form past the cut would otherwise go unseen behind a green.
+$sysmda_rows       = $sysmda_cc_clean;
+$sysmda_rows['R6'] = sysmda_cc_row( 'html', $sysmda_hit + array( 'incomplete' => true ) );
+$sysmda_v          = CacheCheckVerdict::explain( $sysmda_rows, true );
+check( 'cache check verdict: an incomplete visitor page is never green', array( 'info', 'unknown' ), array( $sysmda_v['level'], $sysmda_v['checks']['visitors']['state'] ) );
+check( 'cache check verdict: …and says so', true, in_array( 'incomplete', array_column( $sysmda_v['issues'], 'code' ), true ) );
+$sysmda_rows['R7'] = sysmda_cc_row( 'markdown', $sysmda_hit );
+check( 'cache check verdict: …without hiding a confirmed failure', 'fail', CacheCheckVerdict::explain( $sysmda_rows, true )['level'] );
+
+// The informational headline follows the five checks, never contradicts them
+// (DeepSeek review, PR #170). Only a run where everything worked and no cache
+// showed reuse keeps "cache use is unclear".
+$sysmda_guard_skip = array(
+	'kind'   => 'skipped',
+	'reason' => 'guard',
+);
+$sysmda_cc_heads   = array(
+	'R4 answered 500'                  => array( array( 'R4' => array( 'status' => 500, 'kind' => 'unknown', 'layers' => array() ) ), 'Some visits could not be confirmed' ),
+	'R2 answered 404'                  => array( array( 'R2' => array( 'status' => 404, 'kind' => 'unknown', 'layers' => array() ) ), 'Some visits could not be confirmed' ),
+	'R7 timed out'                     => array( array( 'R7' => array( 'status' => 0, 'kind' => 'unknown', 'layers' => array() ) ), 'Some visits could not be confirmed' ),
+	'guard skip over a CDN HIT and an inner MISS' => array(
+		array(
+			'R3' => CacheResponseInspector::inspect( 200, array( 'content-type' => 'text/html', 'vary' => 'Accept', 'cf-cache-status' => 'HIT', 'x-cache-status' => 'MISS' ), '<!DOCTYPE html><html><body class="postid-5">', 5, 1048576 ),
+			'R4' => $sysmda_guard_skip,
+			'R5' => $sysmda_guard_skip,
+			'R6' => $sysmda_guard_skip,
+		),
+		'Negotiation through the cache could not be determined',
+	),
+	'no cache at all'                  => array( 'none', 'Both formats worked; cache use is unclear' ),
+);
+foreach ( $sysmda_cc_heads as $sysmda_label => $sysmda_case ) {
+	if ( 'none' === $sysmda_case[0] ) {
+		$sysmda_rows = $sysmda_cc_clean;
+		foreach ( $sysmda_rows as $sysmda_step => $sysmda_row ) {
+			$sysmda_rows[ $sysmda_step ]['reuse']  = 'unknown';
+			$sysmda_rows[ $sysmda_step ]['layers'] = array();
+		}
+	} else {
+		$sysmda_rows = array_merge( $sysmda_cc_clean, $sysmda_case[0] );
+	}
+	$sysmda_v = CacheCheckVerdict::explain( $sysmda_rows, true );
+	check( "cache check verdict: headline — {$sysmda_label}", array( 'info', $sysmda_case[1] ), array( $sysmda_v['level'], $sysmda_v['title'] ) );
+	check( "cache check verdict: headline — {$sysmda_label} — the next step does not claim no cache reused the page unless none did", 'unknown' === $sysmda_v['checks']['reuse']['state'], false !== stripos( $sysmda_v['next'], 'no cache' ) );
+	foreach ( $sysmda_v['issues'] as $sysmda_issue ) {
+		if ( 'pass' === $sysmda_v['checks']['reuse']['state'] ) {
+			check( "cache check verdict: headline — {$sysmda_label} — finding '{$sysmda_issue['code']}' does not deny reuse", false, false !== stripos( $sysmda_issue['text'], 'no cache' ) );
+		}
+	}
+}
 
 // ─── Cache Check: runner (0.55.0) ──────────────────────────────────────────
 
@@ -7194,6 +7277,54 @@ check( 'cache check runner: …and the verdict is red', 'fail', CacheCheckVerdic
 $sysmda_run = sysmda_cc_drive( 'deep', array( 'R5' => array( 'status' => 503, 'kind' => 'unknown', 'layers' => array() ), 'R7' => array( 'status' => 0, 'kind' => 'unknown', 'layers' => array() ), 'R8' => sysmda_cc_row( 'markdown' ) ) );
 check( 'cache check runner: a 503 and a timeout after R4 leave the later visits enabled', "R8 page {$sysmda_b}", end( $sysmda_run['log'] ) );
 check( 'cache check runner: …so Markdown at R8 is still caught', 'fail', CacheCheckVerdict::explain( $sysmda_run['rows'], true )['level'] );
+
+// Markdown already at R3, before the check asked for it at the page: red, and
+// nothing more is sent (DeepSeek review, PR #170).
+foreach ( array( 'standard', 'deep' ) as $sysmda_type ) {
+	$sysmda_run = sysmda_cc_drive( $sysmda_type, array( 'R3' => sysmda_cc_row( 'markdown' ) ) );
+	check( "cache check runner: {$sysmda_type}, Markdown at R3 — nothing is sent after it", "R3 page {$sysmda_v}", end( $sysmda_run['log'] ) );
+	check( "cache check runner: {$sysmda_type}, Markdown at R3 — R4 to R8 are marked as not sent", array_fill( 0, 5, 'stopped' ), array_column( array_intersect_key( $sysmda_run['rows'], array_flip( array( 'R4', 'R5', 'R6', 'R7', 'R8' ) ) ), 'reason' ) );
+	check( "cache check runner: {$sysmda_type}, Markdown at R3 — the verdict is red", 'fail', CacheCheckVerdict::explain( $sysmda_run['rows'], true )['level'] );
+}
+
+// Examples: eligibility is decided in PHP, after the query, so one batch of
+// excluded posts must not hide an eligible one behind it (DeepSeek review).
+$sysmda_reads = 0;
+$sysmda_found = CacheCheckRunner::first_accepted(
+	static function ( $page ) use ( &$sysmda_reads ) {
+		++$sysmda_reads;
+		return array_slice( range( 1, 21 ), ( $page - 1 ) * 20, 20 );
+	},
+	static function ( $id ) {
+		return 21 === $id;
+	},
+	25
+);
+check( 'cache check examples: the 21st post is found when the first 20 are excluded', array( 21, 2 ), array( $sysmda_found, $sysmda_reads ) );
+$sysmda_reads = 0;
+$sysmda_found = CacheCheckRunner::first_accepted(
+	static function ( $page ) use ( &$sysmda_reads ) {
+		++$sysmda_reads;
+		return array_slice( range( 1, 30 ), ( $page - 1 ) * 20, 20 );
+	},
+	static function ( $id ) {
+		return false;
+	},
+	25
+);
+check( 'cache check examples: nothing eligible — reading stops when the posts run out', array( null, 3 ), array( $sysmda_found, $sysmda_reads ) );
+$sysmda_reads = 0;
+CacheCheckRunner::first_accepted(
+	static function ( $page ) use ( &$sysmda_reads ) {
+		++$sysmda_reads;
+		return array( $page );
+	},
+	static function ( $id ) {
+		return false;
+	},
+	25
+);
+check( 'cache check examples: …and never past the batch cap', 25, $sysmda_reads );
 
 // Signed state.
 $sysmda_state = CacheCheckRunner::start(

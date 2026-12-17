@@ -73,6 +73,9 @@ final class CacheCheckVerdict {
 					if ( empty( $row['vary'] ) ) {
 						$add( 'missing_vary', 'warn', $step );
 					}
+					if ( ! empty( $row['incomplete'] ) ) {
+						$add( 'incomplete', 'info', $step );
+					}
 				} else {
 					self::add_access( $add, $row, $step );
 				}
@@ -121,7 +124,7 @@ final class CacheCheckVerdict {
 			$issues[ $i ]['text']  = self::issue_text( $issue['code'] );
 		}
 
-		list( $title, $next ) = self::headline( $level, $found, $rows, $finished );
+		list( $title, $next ) = self::headline( $level, $checks, $found, $rows, $finished );
 
 		return array(
 			'level'              => $level,
@@ -177,7 +180,7 @@ final class CacheCheckVerdict {
 		} else {
 			$all = true;
 			foreach ( self::AFTER_STEPS as $step ) {
-				$all = $all && 'html' === $kind( $step );
+				$all = $all && 'html' === $kind( $step ) && empty( $rows[ $step ]['incomplete'] );
 			}
 			$visitors = $all ? 'pass' : 'unknown';
 		}
@@ -265,7 +268,16 @@ final class CacheCheckVerdict {
 		return 'pass';
 	}
 
-	private static function headline( string $level, array $found, array $rows, bool $finished ): array {
+	/**
+	 * Title and next step. The informational cases are told apart by the state
+	 * of the five checks, never by which finding codes happen to be present:
+	 * a result line must not contradict the checks printed beneath it.
+	 */
+	private static function headline( string $level, array $checks, array $found, array $rows, bool $finished ): array {
+		$state = static function ( string $key ) use ( $checks ) {
+			return $checks[ $key ]['state'];
+		};
+
 		switch ( $level ) {
 			case 'fail':
 				return array(
@@ -294,20 +306,27 @@ final class CacheCheckVerdict {
 		if ( isset( $found['guard_skipped'] ) ) {
 			return array(
 				__( 'Negotiation through the cache could not be determined', 'system-markdown-alternate' ),
-				__( 'No cache showed that it served the page from memory, so the standard check did not request Markdown at the normal address. Run the in-depth check, or follow the manual check in the troubleshooting guide.', 'system-markdown-alternate' ),
+				__( 'The repeat visit before the Markdown request did not show the reuse the standard check needs (a plain HIT, and no layer reporting a miss), so Markdown was not requested at the normal address. Run the in-depth check, or follow the manual check in the troubleshooting guide.', 'system-markdown-alternate' ),
 			);
 		}
 
-		if ( ! isset( $rows['R1'] ) || 'html' !== ( isset( $rows['R1']['kind'] ) ? $rows['R1']['kind'] : '' ) || isset( $found['no_response'] ) || isset( $found['access_denied'] ) || isset( $found['redirected'] ) ) {
+		if ( 'html' !== ( isset( $rows['R1']['kind'] ) ? $rows['R1']['kind'] : '' ) ) {
 			return array(
 				__( 'The check could not complete', 'system-markdown-alternate' ),
 				__( 'Your server could not read the page as an anonymous visitor. Open the address in a private window, check redirects, logins and firewall rules, then try again.', 'system-markdown-alternate' ),
 			);
 		}
 
+		if ( 'pass' === $state( 'negotiation' ) && in_array( $state( 'md_link' ), array( 'pass', 'neutral' ), true ) && 'pass' === $state( 'visitors' ) && 'unknown' === $state( 'reuse' ) ) {
+			return array(
+				__( 'Both formats worked; cache use is unclear', 'system-markdown-alternate' ),
+				__( 'No cache confirmed reusing the page during the check. Caching may be off for this route, or the cache does not say so in its headers. Ask your host if you expect a page cache.', 'system-markdown-alternate' ),
+			);
+		}
+
 		return array(
-			__( 'Both formats worked; cache use is unclear', 'system-markdown-alternate' ),
-			__( 'No cache confirmed reusing the page during the check. Caching may be off for this route, or the cache does not say so in its headers. Ask your host if you expect a page cache.', 'system-markdown-alternate' ),
+			__( 'Some visits could not be confirmed', 'system-markdown-alternate' ),
+			__( 'At least one visit gave no answer the check could use, so the checks that depend on it are left open (see Findings). Run the check again; if it repeats, open the address in a private window and look for errors, redirects or security rules.', 'system-markdown-alternate' ),
 		);
 	}
 
@@ -343,7 +362,7 @@ final class CacheCheckVerdict {
 				'pass'    => __( 'The normal address returned Markdown when asked for it.', 'system-markdown-alternate' ),
 				'warn'    => __( 'The normal address did not return Markdown when asked for it.', 'system-markdown-alternate' ),
 				'unknown' => isset( $found['guard_skipped'] )
-					? __( 'Markdown at the normal address was not requested: no cache reuse was observed first.', 'system-markdown-alternate' )
+					? __( 'Markdown at the normal address was not requested: the repeat visit did not show the reuse the standard check needs.', 'system-markdown-alternate' )
 					: __( 'Markdown at the normal address could not be verified.', 'system-markdown-alternate' ),
 			),
 			'reuse'       => array(
@@ -388,7 +407,9 @@ final class CacheCheckVerdict {
 			case 'md_link_failed':
 				return __( 'The separate .md address did not return Markdown.', 'system-markdown-alternate' );
 			case 'guard_skipped':
-				return __( 'Markdown was not requested at the normal address, because no cache showed reuse first.', 'system-markdown-alternate' );
+				return __( 'Markdown was not requested at the normal address, because the repeat visit did not show the reuse the standard check needs.', 'system-markdown-alternate' );
+			case 'incomplete':
+				return __( 'The page was larger than the check reads, and the part read does not show which post it is: what the visitor received could not be confirmed.', 'system-markdown-alternate' );
 			case 'no_response':
 				return __( 'No response: the request failed or timed out after three seconds.', 'system-markdown-alternate' );
 			case 'redirected':

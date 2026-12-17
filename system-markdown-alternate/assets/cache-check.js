@@ -31,6 +31,10 @@
 	var running = false;
 	var examplesLoaded = false;
 	var last = null;
+	// Set once Markdown may have been requested at a normal address, and kept
+	// until the page is reloaded: hiding a stale result does not undo the
+	// request, so the reminder to clear the caches outlives the result.
+	var purgePending = [];
 
 	box.hidden = false;
 
@@ -85,6 +89,11 @@
 	function showReminder( text ) {
 		reminder.textContent = text;
 		reminder.hidden = ! text;
+	}
+
+	// The reminder owed outside a running in-depth check.
+	function restoreReminder() {
+		showReminder( purgePending.length ? t.reminder + ' ' + t.tested + ': ' + purgePending.join( ', ' ) : '' );
 	}
 
 	// ─── Examples, loaded the first time the tab is shown ───────────────────
@@ -154,7 +163,7 @@
 		last = null;
 		report.textContent = '';
 		report.hidden = true;
-		showReminder( '' );
+		restoreReminder();
 		setStatus( '' );
 	}
 
@@ -177,7 +186,9 @@
 		clearResults();
 		running = true;
 		setButtons();
-		showReminder( 'deep' === type ? t.reminderDeep : '' );
+		if ( 'deep' === type ) {
+			showReminder( t.reminderDeep );
+		}
 
 		var run = {
 			type: type,
@@ -234,8 +245,13 @@
 		setButtons();
 		setStatus( message );
 		var markdownSent = run.markdownMaySent || ( last && last.verdict && last.verdict.markdown_requested );
-		if ( markdownSent || 'deep' === run.type ) {
-			showReminder( markdownSent ? t.reminder : t.reminderDeep );
+		if ( markdownSent && -1 === purgePending.indexOf( run.url ) ) {
+			purgePending.push( run.url );
+		}
+		if ( purgePending.length ) {
+			restoreReminder();
+		} else if ( 'deep' === run.type ) {
+			showReminder( t.reminderDeep );
 		}
 		if ( last ) {
 			render( last );

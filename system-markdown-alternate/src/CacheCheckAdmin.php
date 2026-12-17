@@ -31,6 +31,12 @@ final class CacheCheckAdmin {
 	/** Script and style handle. */
 	const HANDLE = 'sysmda-cache-check';
 
+	/** Posts read per query when looking for an example. */
+	const EXAMPLES_BATCH = 20;
+
+	/** Most queries per content type: up to 500 posts, then the type offers no example. */
+	const EXAMPLES_MAX_BATCHES = 25;
+
 	public function boot(): void {
 		add_action( 'wp_ajax_' . self::ACTION_RUN, array( $this, 'ajax_run' ) );
 		add_action( 'wp_ajax_' . self::ACTION_EXAMPLES, array( $this, 'ajax_examples' ) );
@@ -224,38 +230,38 @@ final class CacheCheckAdmin {
 
 		foreach ( PostSupport::supported_post_types() as $type ) {
 			$object = get_post_type_object( $type );
-			$posts  = get_posts(
-				array(
-					'post_type'              => $type,
-					'post_status'            => 'publish',
-					'has_password'           => false,
-					'numberposts'            => 20,
-					'orderby'                => 'date',
-					'order'                  => 'ASC',
-					'post__not_in'           => $exclude, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- At most two IDs, on an admin-only request.
-					'suppress_filters'       => false,
-					// is_servable() reads the post format (terms) and the
-					// page-builder veto (meta): prime both, or each check is a query.
-					'update_post_term_cache' => true,
-					'update_post_meta_cache' => true,
-				)
+			$found  = CacheCheckRunner::first_accepted(
+				static function ( int $page ) use ( $type, $exclude ) {
+					return get_posts(
+						array(
+							'post_type'              => $type,
+							'post_status'            => 'publish',
+							'has_password'           => false,
+							'numberposts'            => self::EXAMPLES_BATCH,
+							'paged'                  => $page,
+							'orderby'                => 'date',
+							'order'                  => 'ASC',
+							'post__not_in'           => $exclude, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- At most two IDs, on an admin-only request.
+							'suppress_filters'       => false,
+							// is_servable() reads the post format (terms) and the
+							// page-builder veto (meta): prime both, or each check is a query.
+							'update_post_term_cache' => true,
+							'update_post_meta_cache' => true,
+						)
+					);
+				},
+				static function ( $post ) {
+					return CacheCheckRunner::eligible( $post ) && CacheCheckRunner::same_origin( (string) get_permalink( $post ), home_url( '/' ) );
+				},
+				self::EXAMPLES_MAX_BATCHES
 			);
 
-			foreach ( $posts as $post ) {
-				if ( ! CacheCheckRunner::eligible( $post ) ) {
-					continue;
-				}
-
-				$url = (string) get_permalink( $post );
-
-				if ( CacheCheckRunner::same_origin( $url, home_url( '/' ) ) ) {
-					$items[] = array(
-						'type'  => $object ? (string) $object->labels->singular_name : $type,
-						'title' => wp_strip_all_tags( get_the_title( $post ) ),
-						'url'   => $url,
-					);
-					break;
-				}
+			if ( $found ) {
+				$items[] = array(
+					'type'  => $object ? (string) $object->labels->singular_name : $type,
+					'title' => wp_strip_all_tags( get_the_title( $found ) ),
+					'url'   => (string) get_permalink( $found ),
+				);
 			}
 		}
 

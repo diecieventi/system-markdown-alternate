@@ -133,6 +133,39 @@ final class CacheCheckRunner {
 	}
 
 	/**
+	 * The first item a paged source offers that passes $accept, or null.
+	 *
+	 * Eligibility is decided in PHP (post format, page-builder veto,
+	 * WooCommerce pages…), so it cannot be part of the query: a single batch
+	 * of the oldest posts, all of them excluded, used to hide an eligible one
+	 * further on. Batches are read until one is accepted, the source runs dry
+	 * or $max_batches is reached — the cap keeps an admin request bounded on
+	 * a site where thousands of posts of one type are all excluded.
+	 *
+	 * @param callable $batch       fn( int $page ): array — page numbers start at 1.
+	 * @param callable $accept      fn( mixed $item ): bool.
+	 * @param int      $max_batches Most batches read.
+	 * @return mixed|null
+	 */
+	public static function first_accepted( callable $batch, callable $accept, int $max_batches ) {
+		for ( $page = 1; $page <= $max_batches; ++$page ) {
+			$items = (array) $batch( $page );
+
+			foreach ( $items as $item ) {
+				if ( $accept( $item ) ) {
+					return $item;
+				}
+			}
+
+			if ( ! $items ) {
+				break;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * The serving rules plus public visibility, and never the posts page: its
 	 * permalink is the blog index, not this post.
 	 */
@@ -193,6 +226,12 @@ final class CacheCheckRunner {
 
 			$sleep( 2 );
 			$rows['R3'] = $fetch( $url, self::ACCEPT_VISIT );
+
+			// A visitor already received Markdown, before this check asked for
+			// it at the page: the result is red and nothing more is sent.
+			if ( 'markdown' === $rows['R3']['kind'] ) {
+				return self::finish( $state, self::stop_after( $rows, 'R3' ), 0 );
+			}
 
 			$decision = self::phase_b_decision( $rows, (string) $state['type'] );
 			if ( 'run' === $decision ) {
@@ -319,7 +358,10 @@ final class CacheCheckRunner {
 			array(
 				'timeout'             => self::TIMEOUT,
 				'redirection'         => 0,
-				'limit_response_size' => self::SIZE_LIMIT,
+				// One byte past the limit: Requests cuts the body to exactly
+				// the size it is given, so only the extra byte tells a body
+				// that was cut from one that is exactly SIZE_LIMIT long.
+				'limit_response_size' => self::SIZE_LIMIT + 1,
 				'sslverify'           => true,
 				'cookies'             => array(),
 				'headers'             => array( 'Accept' => $accept ),
