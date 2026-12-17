@@ -899,11 +899,6 @@ class MarkdownController {
 	 * remains centralized.
 	 */
 	private function serve_markdown( \WP_Post $post ): void {
-		// Counts 200 and 304 alike (an access is an access), for both the .md
-		// suffix and the negotiated permalink: every path serving Markdown
-		// goes through this method.
-		$this->maybe_record_hit();
-
 		// Computed once for this response and handed to both validators: the
 		// ETag and the "may this response advertise its date" decision read the
 		// same two fingerprints, and evaluating them separately is paid work,
@@ -927,7 +922,18 @@ class MarkdownController {
 			? $this->advertised_modified_timestamp( $post, $snapshot )
 			: 0;
 
-		if ( $this->handle_conditional( $post, $version, $modified_ts ) ) {
+		$not_modified = $this->handle_conditional( $post, $version, $modified_ts );
+
+		// Counted here, once, for both the .md suffix and the negotiated
+		// permalink (every path serving Markdown goes through this method), and
+		// for 200 and 304 alike: an access is an access. This is the first point
+		// where both the method and the outcome are known, and it is still
+		// before any body is built, so a HEAD or a 304 is classified without
+		// converting anything and a failure while building the body is counted
+		// exactly as it was when this call opened the method.
+		$this->maybe_record_hit( $not_modified );
+
+		if ( $not_modified ) {
 			exit; // 304 already sent, no body.
 		}
 
@@ -958,9 +964,12 @@ class MarkdownController {
 	 * `sysmda_md_hits_enabled` option is on (default off).
 	 *
 	 * The user agent is read only so HitCounter can classify bot vs human;
-	 * it is never stored (count-only privacy decision, see HitCounter).
+	 * it is never stored (count-only privacy decision, see HitCounter). The
+	 * method is read only to pick one of HitCounter's fixed response types.
+	 *
+	 * @param bool $not_modified Whether this response is a `304`.
 	 */
-	private function maybe_record_hit(): void {
+	private function maybe_record_hit( bool $not_modified ): void {
 		if ( '1' !== get_option( 'sysmda_md_hits_enabled', '0' ) ) {
 			return;
 		}
@@ -969,7 +978,11 @@ class MarkdownController {
 			? (string) wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 			: null;
 
-		HitCounter::record( $ua );
+		$method = isset( $_SERVER['REQUEST_METHOD'] )
+			? (string) wp_unslash( $_SERVER['REQUEST_METHOD'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			: '';
+
+		HitCounter::record( $ua, HitCounter::outcome( $method, $not_modified ) );
 	}
 
 	/**

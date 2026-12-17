@@ -616,12 +616,14 @@ The v1 scope is done and widely exceeded. Implemented:
 - **`.md` hit counter** (`HitCounter`; opt-in "Count `.md` requests" checkbox
   in Advanced, default off): counts how many times the `.md` endpoint is
   served — `200` **and** `304` (an access is an access), both the `.md`
-  suffix and the negotiated permalink — split **bot vs human**
+  suffix and the negotiated permalink — split **bot vs other clients**
+  (storage key `human`, kept for compatibility; panel label "Other clients"
+  since `0.54.0`, because a UA that is not a bot is not a person)
   (`is_bot()`: empty UA ⇒ bot; case-insensitive token list — crawlers, HTTP
   clients/CLIs, headless stacks, AI/LLM agents; filter
   `sysmda_md_hits_bot_patterns`). Stores ONLY aggregate daily buckets in
   option `sysmda_md_hits` (autoload off, UTC days, shape
-  `[ 'YYYY-MM-DD' => [ 'bot' => n, 'human' => n, 'named' => [ name => n ] ] ]`),
+  `[ 'YYYY-MM-DD' => [ 'bot' => n, 'human' => n, 'named' => [ name => n ], 'outcomes' => [ type => n ] ] ]`),
   pruned beyond 90 days (filter `sysmda_md_hits_retention_days`); the UA is
   read once to classify and never stored (count-only durable decision).
   **Per-known-bot-name breakdown** (`0.48.0`, `named_bot()`): a refinement of
@@ -639,9 +641,27 @@ The v1 scope is done and widely exceeded. Implemented:
   the count-only decision exists to avoid taking casually. `named_totals()`
   sums the same three windows as `totals()`; a bucket predating this
   breakdown (no `named` key at all) contributes zero rather than erroring —
-  the shape is additive, no migration needed. Read-only totals in the panel
-  (today / last 7 / last 30 days, bot vs human) with the page-cache
-  undercount caveat, plus a second table naming any known crawler with at
+  the shape is additive, no migration needed.
+  **Per-response-type breakdown** (`0.54.0`, `outcome()`/`outcome_totals()`):
+  each counted request also increments exactly one of four fixed types —
+  `full` (GET `200`), `not_modified` (GET `304`), `head` (any `HEAD`, `304`
+  included) and `other` (any other method, which only the `.md` suffix route
+  can reach: it deliberately serves a `POST`, while negotiation returns first
+  on a non-read method). Priority is method first, so a type can never
+  disagree with the method. The increment happens in `serve_markdown()`
+  **right after `handle_conditional()`**, the first point where method and
+  outcome are both known and still before any body is built — so a `HEAD` or
+  a `304` is classified without converting anything, and a failure while
+  building the body is counted exactly as it was when the call opened the
+  method. Do not move it after `get_markdown()`: nothing there is needed, and
+  the count would start depending on the conversion succeeding. Type and
+  total go out in the **same `update_option()`**, so a lost concurrent
+  increment loses both and, on a day recorded entirely with types, the types
+  always sum to bot + human. Older days carry no `outcomes` key and are shown
+  as "Unclassified" (total minus typed, per day, never negative) rather than
+  assigned to a type after the fact. Read-only totals in the panel
+  (today / last 7 / last 30 days, bot vs other clients) with the cache
+  undercount caveat, a table by response type, plus a table naming any known crawler with at
   least one hit in the last 30 days (empty names produce no row — a fixed
   table of always-zero crawlers a site never sees would be noise). The
   buckets option is excluded from the settings-save cache-salt bump (it
@@ -1869,7 +1889,9 @@ decisions*; this section is only about where the open work is written down.
   the `0.53.0` decision, not an argument for a machine-index endpoint — which
   stays refused, sitemap or otherwise.
 - **`.md` hit counter is count-only** (decided): when enabled it stores ONLY
-  aggregate daily counters split bot/human. NEVER store IP addresses, raw
+  aggregate daily counters split bot/human, a fixed code-defined list of
+  crawler names and a fixed list of response types (`0.54.0`). Every key is
+  chosen from a list in the code, never derived from the request. NEVER store IP addresses, raw
   user-agent strings, timestamps finer than the day, or any per-visitor
   identifier; the user-agent is read from the request only to classify
   bot vs human and is immediately discarded. No external calls, no cookies.
@@ -2209,7 +2231,7 @@ should assert `home_url()` first and refuse otherwise; it costs one line.
         ├── SafeParagraphConverter.php   ← wraps the library's <p> converter (escapes a prose fence)
         ├── AcfIntegration.php      ← subtitle + TL;DR (preamble); ACF source fields
         ├── MetaFields.php          ← generic post-meta content (panel key list; emit() shared with AcfIntegration)
-        ├── HitCounter.php          ← opt-in .md hit counter (aggregate daily bot/human buckets)
+        ├── HitCounter.php          ← opt-in .md hit counter (aggregate daily bot/human + response-type buckets)
         ├── AdminSettings.php       ← settings page (Settings API)
         ├── LiteSpeedCompat.php     ← LiteSpeed page-cache compatibility (no-cache signals + optional .htaccess rules, locked/atomic writes)
         ├── Shortcodes.php          ← [sysmda_md_url] + [sysmda_md_download] (resolve_post() is shared, public static)
@@ -2998,6 +3020,15 @@ Test posts:
     listing keeps the old shots until the next tagged release is deployed (see
     `docs/STATUS.md`). Check the listing's `screenshot-1` … `screenshot-4`
     after that deploy, not the repository.
+
+28. **Hit counter response types (`0.54.0`).** Counter on, no cookies, the
+    option read with WP-CLI before and after each request: a cold and a warm
+    `GET` add one `full` each; a `GET` with the current `ETag` adds one
+    `not_modified` where the host forwards `If-None-Match`; a plain and a
+    conditional `HEAD` add one `head` each; a `POST` to the `.md` URL adds one
+    `other`. Every request moves bot + human by exactly one, and a fully typed
+    day sums to that total. A `404`, a `406` and an HTML page move nothing; with
+    the counter off, nothing is written. Bodies and headers unchanged.
 
 Always verify: `Content-Type: text/markdown; charset=utf-8`,
 `X-Robots-Tag: noindex, follow`; no private/draft/non-enabled content exposed.

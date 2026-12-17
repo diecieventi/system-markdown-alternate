@@ -4,7 +4,7 @@ Tags: markdown, ai, llm, content negotiation, content discovery
 Requires at least: 6.1
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.53.2
+Stable tag: 0.54.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,7 +32,7 @@ It is built for the era of AI assistants, agents and technical scrapers that pre
 * **Custom taxonomies in the front matter** (optional, nothing selected by default): tick the taxonomies you want and their terms are added as a `taxonomies:` block, alphabetically ordered. Nothing is ever published automatically: a taxonomy registered by another plugin appears in the panel unticked, and taxonomies with no public term archive are labelled as internal.
 * **Extra custom fields** (optional, empty by default): list the post meta keys whose values belong in the document and they are appended to the body. One setting covers ACF, JetEngine, Meta Box and WordPress's own Custom Fields box, because underneath they all store post meta — so a page whose text comes partly from a template's fields is no longer published half missing. Nothing is detected automatically, and posts without the field keep their document and their cache validator untouched.
 * **Object cache** with proactive invalidation on post edit, plugin update and settings change: a persistent object cache is used when one is available, falling back to transients otherwise.
-* **Optional `.md` hit counter** (off by default): counts how many times the Markdown endpoint is served, split bot vs human, with a further breakdown naming a few known AI crawlers (ClaudeBot, GPTBot, PerplexityBot, CCBot) among the bot total. Privacy by design: only aggregate daily totals are stored — no IP addresses, no user-agent strings, no per-visitor data, no cookies, no external calls.
+* **Optional `.md` hit counter** (off by default): counts the Markdown requests that reach the plugin, split bot vs other clients and by response type (full document, `304` revalidation, `HEAD`, other methods), with a further breakdown naming a few known AI crawlers (ClaudeBot, GPTBot, PerplexityBot, CCBot) among the bot total. Requests answered entirely by a cache or CDN are not counted. Privacy by design: only aggregate daily totals are stored — no IP addresses, no user-agent strings, no per-visitor data, no cookies, no external calls.
 * **Bricks pages get a real `.md`**: rendered through Bricks' own API (never re-implemented), with the same excluded-shortcode/excluded-class rules as everything else, plus a new "excluded builder elements" list for Bricks chrome (forms, nav menus, share bars, tables of contents, breadcrumbs). A post switched back to *Render with WordPress* is unaffected. Detection is per post, never per post type: a site that builds its pages with Bricks while its articles stay in the ordinary editor keeps every one of those articles.
 * **Other page builders are handled honestly**: a post rendered by Elementor, Divi, WPBakery, Oxygen, Beaver Builder or Breakdance has no Markdown representation — its content is not in `post_content`, or is there as the builder's own layout shortcodes — so it returns 404 instead of an empty or misleading document, and it stays out of the alternate links and the shortcodes.
 * **Admin panel** to choose which post types are exposed and to tune cache, exclusions and headers — no post type is exposed until you pick one. Each type shows what its published posts are actually built with (for example *12 Bricks, 3 Gutenberg*), so a page builder that costs you the Markdown version is visible before it surprises you.
@@ -193,10 +193,16 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 1. Settings — General: pick the content types that expose a `.md` (nothing is served until at least one is ticked) and set the cache TTL.
 2. Settings — Markdown output: what stays out of the `.md`. Excluded shortcodes, blocks, CSS classes and builder elements (added to the built-in defaults), plus extra custom fields, custom taxonomies in the front matter and ACF fields.
 3. Settings — Integrations: the `[sysmda_md_url]`, `[sysmda_md_download]` and `[sysmda_md_actions]` shortcodes, with the GenerateBlocks and ACF detection status.
-4. Settings — Advanced: the `X-Robots-Tag` header, the opt-in LiteSpeed cache bypass rules and the `.md` hit counter, split bot vs human.
+4. Settings — Advanced: the `X-Robots-Tag` header, the opt-in LiteSpeed cache bypass rules and the `.md` hit counter, split bot vs other clients and by response type.
 5. The `[sysmda_md_actions]` split button on the front end: copy the Markdown, view it in a new tab, or download it — no theme styling required.
 
 == Changelog ==
+
+= 0.54.0 =
+
+* **Hit counter: requests by response type.** The counter now also shows how each Markdown request was answered — full document, `304` revalidation, `HEAD`, or another method — so you can see how much of the total is real document traffic. Requests counted before this version appear as "Unclassified" until they age out of the 30-day window.
+* The "Humans" column is now **"Other clients"**: it counts requests whose user agent does not look like a bot, which is not the same as a person. Stored data is unchanged.
+* The panel now states plainly what is counted: Markdown requests that reach the plugin. Responses served entirely by a cache or CDN are missing, and the counts include automated requests and revalidations.
 
 = 0.53.2 =
 
@@ -208,15 +214,12 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 
 * Fixed: right after the plugin was updated, the very first request for a page's Markdown could still tell a client that revalidates by date that its copy was current, so that client kept the version from before the update. `0.51.0` made an update count as a change, but only from the second request on; it now counts from the first. Nothing to do after updating.
 
-= 0.53.0 =
-
-* **Removed: the `/llms.txt` endpoint.** This plugin no longer generates that file, and no longer advertises one with the `rel="describedby"` link. Building a site-wide index was the only thing here that was not a Markdown version of a single post, and it is better served by the SEO plugins that already own the site's indexes — so the scope is now exactly what the plugin's name says. The `.md` URLs, content negotiation, the `rel="alternate"` discovery links, the shortcodes and everything else are untouched.
-* **If you had it enabled, `/llms.txt` stops being served after this update.** Nothing else changes, and no other setting is affected. Should you still want that file, generate it with your SEO plugin or another dedicated one; nothing in this plugin interferes with it. The llms.txt tab is gone from the settings page, along with its five options — they are deleted with the plugin, as always.
-* Removed with it: the `sysmda_llms_txt_*` filters (`cache_ttl`, `enriched`, `lastmod`, `summary`, `key_content`, `max_posts`, `main_posts`, `footer`) and the conflict notice that warned about another plugin serving the same URL. Every other filter is unchanged.
-
 [View the full changelog](https://github.com/diecieventi/system-markdown-alternate/blob/main/CHANGELOG.md)
 
 == Upgrade Notice ==
+
+= 0.54.0 =
+The optional hit counter now splits requests by response type (full document, 304, HEAD, other) and labels non-bot requests "Other clients". Existing counts are kept; older days show as Unclassified. Nothing to do after updating.
 
 = 0.53.2 =
 Compatibility release: tested with WordPress 7.2 and PHP 8.5, plus new FAQ entries for WP Engine and cache-checking tools. No functional change and nothing to do after updating.

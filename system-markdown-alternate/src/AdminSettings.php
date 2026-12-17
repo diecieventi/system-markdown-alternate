@@ -1411,15 +1411,17 @@ class AdminSettings {
 	public function field_md_hits_enabled(): void {
 		$v = get_option( 'sysmda_md_hits_enabled', '0' ); // Disabled by default (opt-in).
 		echo '<label><input type="checkbox" name="sysmda_md_hits_enabled" value="1"' . checked( '1', $v, false ) . ' /> ' . wp_kses_post( __( 'Count <code>.md</code> requests', 'system-markdown-alternate' ) ) . '</label>';
-		echo '<p class="description">' . wp_kses_post( __( 'Stores only aggregate daily totals, split bot vs human — no IP addresses, no user-agent strings, no per-visitor data (the user agent is read once to classify the request, then discarded). Requests served by a page cache or CDN without reaching PHP are not counted: treat the numbers as an indicator, not analytics.', 'system-markdown-alternate' ) ) . '</p>';
+		echo '<p class="description">' . wp_kses_post( __( 'Counts the Markdown requests that reach this plugin. Responses served entirely by a page cache, a server cache or a CDN are missing. Counts include automated requests and revalidations, and bots are told apart by the user agent the client reports, so treat the numbers as an indicator of use, not as readers or analytics. Stores only aggregate daily totals — no IP addresses, no user-agent strings, no URLs, no per-visitor data (the user agent is read once to classify the request, then discarded).', 'system-markdown-alternate' ) ) . '</p>';
 
 		$this->render_md_hits_totals();
 	}
 
 	/**
-	 * Read-only bot/human totals (today / last 7 / last 30 days) for the `.md`
-	 * hit counter. Shown whenever data exists, so the numbers stay visible
-	 * after the counter is switched off.
+	 * Read-only bot/other-client totals (today / last 7 / last 30 days) for
+	 * the `.md` hit counter. Shown whenever data exists, so the numbers stay
+	 * visible after the counter is switched off. "Other clients" is the
+	 * historical 'human' key: a request not classified as a bot, which is not
+	 * the same thing as a person.
 	 */
 	private function render_md_hits_totals(): void {
 		$hits = get_option( HitCounter::OPTION, array() );
@@ -1436,7 +1438,7 @@ class AdminSettings {
 		);
 
 		echo '<table class="widefat striped" style="max-width:420px;margin-top:8px">';
-		echo '<thead><tr><th></th><th>' . esc_html__( 'Bots', 'system-markdown-alternate' ) . '</th><th>' . esc_html__( 'Humans', 'system-markdown-alternate' ) . '</th><th>' . esc_html__( 'Total', 'system-markdown-alternate' ) . '</th></tr></thead><tbody>';
+		echo '<thead><tr><th></th><th>' . esc_html__( 'Bots', 'system-markdown-alternate' ) . '</th><th>' . esc_html__( 'Other clients', 'system-markdown-alternate' ) . '</th><th>' . esc_html__( 'Total', 'system-markdown-alternate' ) . '</th></tr></thead><tbody>';
 
 		foreach ( $windows as $label => $totals ) {
 			printf(
@@ -1451,7 +1453,60 @@ class AdminSettings {
 		echo '</tbody></table>';
 		echo '<p class="description">' . esc_html__( 'Days are counted in UTC.', 'system-markdown-alternate' ) . '</p>';
 
+		$this->render_md_hits_outcome_totals( $hits, $today );
 		$this->render_md_hits_named_totals( $hits, $today );
+	}
+
+	/**
+	 * Read-only breakdown of the same totals by response type: full document,
+	 * revalidation (`304`), `HEAD`, other methods, and an "Unclassified"
+	 * column for requests recorded before response types existed. That column
+	 * is shown only while the 30-day window still holds such requests, so it
+	 * disappears by itself once those days age out.
+	 *
+	 * @param array  $hits  Daily buckets, already fetched by the caller.
+	 * @param string $today Current UTC day ('YYYY-MM-DD').
+	 */
+	private function render_md_hits_outcome_totals( array $hits, string $today ): void {
+		$windows = array(
+			__( 'Today', 'system-markdown-alternate' ) => HitCounter::outcome_totals( $hits, $today, 1 ),
+			__( 'Last 7 days', 'system-markdown-alternate' ) => HitCounter::outcome_totals( $hits, $today, 7 ),
+			__( 'Last 30 days', 'system-markdown-alternate' ) => HitCounter::outcome_totals( $hits, $today, 30 ),
+		);
+
+		$columns = array(
+			HitCounter::OUTCOME_FULL         => __( 'Full document', 'system-markdown-alternate' ),
+			HitCounter::OUTCOME_NOT_MODIFIED => __( 'Not modified (304)', 'system-markdown-alternate' ),
+			HitCounter::OUTCOME_HEAD         => __( 'HEAD', 'system-markdown-alternate' ),
+			HitCounter::OUTCOME_OTHER        => __( 'Other methods', 'system-markdown-alternate' ),
+		);
+
+		$last_30 = end( $windows );
+		if ( $last_30['unclassified'] > 0 ) {
+			$columns['unclassified'] = __( 'Unclassified', 'system-markdown-alternate' );
+		}
+
+		echo '<p class="description" style="margin-top:12px">' . esc_html__( 'The same requests by response type. A full document is a response whose Markdown body was prepared, not proof that the client received it.', 'system-markdown-alternate' ) . '</p>';
+		echo '<table class="widefat striped" style="max-width:640px">';
+		echo '<thead><tr><th></th>';
+		foreach ( $columns as $column_label ) {
+			echo '<th>' . esc_html( $column_label ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+
+		foreach ( $windows as $label => $totals ) {
+			echo '<tr><td>' . esc_html( $label ) . '</td>';
+			foreach ( array_keys( $columns ) as $key ) {
+				echo '<td>' . (int) $totals[ $key ] . '</td>';
+			}
+			echo '</tr>';
+		}
+
+		echo '</tbody></table>';
+
+		if ( isset( $columns['unclassified'] ) ) {
+			echo '<p class="description">' . esc_html__( 'Unclassified: requests counted before response types were recorded (version 0.54.0). They are part of the totals above but cannot be split by type.', 'system-markdown-alternate' ) . '</p>';
+		}
 	}
 
 	/**

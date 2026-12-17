@@ -613,6 +613,10 @@ canonical crawler name => substrings used to name a few known crawlers within
 the bot total. They describe the counter's current storage and classification
 strategy, not a domain concept.
 
+None of the three affects the per-response-type breakdown (`0.54.0`: full
+document, `304`, `HEAD`, other methods), which is decided by the request
+method and the response status alone and has no filter.
+
 The counter stores **only** aggregate daily totals split bot/human, plus an
 optional per-day breakdown of that bot total by a short, curated list of known
 crawler names (`ClaudeBot`, `GPTBot`, `PerplexityBot`, `CCBot` by default,
