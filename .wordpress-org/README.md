@@ -11,7 +11,8 @@ plugin: they live in the `/assets` folder of the WP.org SVN, separate from
 | `screenshot-1.png` … `screenshot-5.png` | Screenshots; numbering matches the `== Screenshots ==` captions in `readme.txt` |
 
 Screenshots 1–4 are one per tab of the settings page, in panel order: General,
-Markdown output, Integrations, Advanced. Screenshot 5 is the
+Markdown output, Integrations, Advanced. The fifth tab, Diagnostics (`0.55.0`),
+has no screenshot of its own. Screenshot 5 is the
 `[sysmda_md_actions]` split button on the front end (copy/view/download), not
 a settings tab — added because a shot of the actual reader-facing output sells
 the plugin better than the settings panel alone. WP.org matches
@@ -19,9 +20,12 @@ the plugin better than the settings panel alone. WP.org matches
 sync if you add or reorder them. Heights may differ (each shot is as tall as its
 subject); only the numbering and the caption order matter.
 
-Screenshots 1–4 were recaptured from a real WordPress admin session running
-**0.53.0** on 14 September 2026, after the removal of `/llms.txt`. They show
-all four current tabs with their complete panels. Screenshot 5 remains current.
+Screenshots 1–4 were recaptured on 17 December 2026 from **0.55.0**, so the tab
+bar shows the Diagnostics tab. They come from the Cache Check lab
+(`tests/cache-lab/`, `BROWSER=1`) reduced to a fresh site — the scenario pages
+deleted, Post and Page enabled, a few `.md` requests counted — and were taken
+with headless Chrome at a 1212 px crop, the same frame as the previous set.
+Screenshot 5 remains current.
 
 Optional improvement: a shot of the actual `.md` output would round this out
 further — add it as `screenshot-6` with a matching caption when convenient.
