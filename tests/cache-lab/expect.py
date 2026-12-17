@@ -51,13 +51,17 @@ for kind in ('standard', 'deep'):
         v = r['verdict']
         sent = wire(f'{kind}-{slug}', slug)
         # What reached the "CDN": never a cookie, never a hand-written Accept-Encoding.
+        # The retry-guard control is the one place curl's own re-send (`none`) must appear.
+        negative_retry = slug == 'broken' and NEGATIVE == 'retry-guard'
         for w in sent:
+            if negative_retry and w['encoding'] == 'none':
+                continue
             expect(f'{tag}: no cookie sent', not w['cookie'])
             expect(f'{tag}: Accept-Encoding left to curl', w['encoding'] != 'gzip, deflate, br, zstd' and 'gzip' in w['encoding'], w['encoding'])
             expect(f'{tag}: GET only', w['method'] == 'GET')
         markdown_at_page = [w for w in sent if w['url'] == f'/{slug}/' and w['accept'] == MD]
         retries = [w for w in sent if w['encoding'] == 'none']
-        if slug == 'broken' and NEGATIVE == 'retry-guard':
+        if negative_retry:
             expect(f'{tag}: (negative control) curl re-sends with Accept-Encoding: none', bool(retries), len(retries))
             expect(f'{tag}: (negative control) so Markdown reaches the page twice', len(markdown_at_page) == 2, len(markdown_at_page))
             continue

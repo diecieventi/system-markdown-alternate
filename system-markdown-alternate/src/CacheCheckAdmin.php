@@ -53,7 +53,9 @@ final class CacheCheckAdmin {
 	 */
 	public static function render_panel(): void {
 		$tab = self::TAB;
+		// The same layout wrapper as the settings panels, so this card has their width.
 		?>
+		<div class="sysmda-settings-page__layout">
 		<div class="sysmda-tab-panel" id="sysmda-panel-<?php echo esc_attr( $tab ); ?>" data-tab="<?php echo esc_attr( $tab ); ?>" role="tabpanel" aria-labelledby="sysmda-tab-<?php echo esc_attr( $tab ); ?>">
 			<section class="sysmda-card">
 				<header class="sysmda-card__header"><h2><?php esc_html_e( 'Cache check', 'system-markdown-alternate' ); ?></h2></header>
@@ -90,6 +92,7 @@ final class CacheCheckAdmin {
 					</div>
 				</div>
 			</section>
+		</div>
 		</div>
 		<?php
 	}
