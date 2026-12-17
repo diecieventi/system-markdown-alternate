@@ -34,7 +34,6 @@ on the production measurement (see [review-followup-plan.md](review-followup-pla
 | 1 | **Italian translation** on translate.wordpress.org | Ready, half done | Nothing — 51/116 strings are approved, 65 remain; a language pack is built at 90% | below |
 | 2 | **Exclusion scanner** | Parked, designed, not started | A real content corpus to point it at | [exclusion-scanner-plan.md](exclusion-scanner-plan.md) |
 | 3 | **Shared slugs on Polylang Pro** — does the `.md` route follow the language when translations share a slug | Unmeasured | A Polylang Pro (or WPML) install; neither staging site has one | [evaluations.md](evaluations.md) |
-| 4 | **Screenshot 4 (Advanced tab) is outdated** by the `0.54.0` hit-counter wording and table | Debt, publish gate | Retaking `screenshot-4.png` against the `0.54.0` panel **before** the release is tagged and deployed | below |
 
 **1. Italian translation.** The plugin is live on wordpress.org, so the old
 blocker is gone. On translate.wordpress.org the `dev` project holds 116 strings:
@@ -61,13 +60,6 @@ slug, and the same probe — `.md` suffix, `?format=markdown` and
 `Accept: text/markdown` on both language URLs, compared with the HTML. WPML
 raises the same question.
 
-
-**4. Screenshot 4.** `0.54.0` renames the hit counter's "Humans" column to
-"Other clients", rewrites the counter's description and adds a response-type
-table, so `.wordpress-org/screenshot-4.png` no longer matches the panel.
-`.wordpress-org/` is synced from the release tag, so the new shot has to be in
-the tree **before** `v0.54.0` is tagged, or the listing keeps the old one until
-the next release. Close this row only when the listing shows the new shot.
 
 ## Closed — do not redo
 
