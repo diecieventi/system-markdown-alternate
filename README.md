@@ -205,7 +205,7 @@ crawlers that cannot pin a version, the hooks by code that can.
 
 ## Requirements
 
-- WordPress ≥ 6.1
+- WordPress ≥ 6.2
 - PHP ≥ 7.4
 
 ## Repository structure

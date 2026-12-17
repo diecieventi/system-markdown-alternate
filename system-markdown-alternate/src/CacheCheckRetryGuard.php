@@ -74,12 +74,13 @@ final class CacheCheckRetryGuard {
 	/**
 	 * The exception class WP_Http catches in the running WordPress.
 	 *
-	 * Requests 2 (`WpOrg\Requests\Exception`) ships from WordPress 6.2; 6.1,
-	 * the minimum this plugin supports, bundles Requests 1 and catches
-	 * `Requests_Exception`. Throwing the class the running version does not
-	 * know is a fatal error, not a handled transport failure. On 6.2 and later
-	 * the old name survives only as a deprecated alias, so the new one is
-	 * asked for first.
+	 * Requests 2 (`WpOrg\Requests\Exception`) ships from WordPress 6.2, the
+	 * minimum this plugin declares since 0.55.0. 6.1 bundles Requests 1 and
+	 * catches `Requests_Exception`, and throwing the class the running version
+	 * does not know is a fatal error, not a handled transport failure: the
+	 * fallback keeps a copy placed by hand on an older site from turning one
+	 * undecodable response into a fatal. On 6.2 and later the old name survives
+	 * only as a deprecated alias, so the new one is asked for first.
 	 */
 	public static function exception_class(): string {
 		return class_exists( 'WpOrg\Requests\Exception' ) ? 'WpOrg\Requests\Exception' : 'Requests_Exception';

@@ -55,7 +55,7 @@ output by the review.
 
 **Why it is not simply fixed.** It is the most invasive change of the set, and
 its audience may be empty on any given site: overrides need WordPress 6.6+ (the
-plugin's declared minimum is 6.1) and a pattern deliberately authored with
+plugin's declared minimum was 6.1 then, 6.2 since `0.55.0`) and a pattern deliberately authored with
 `core/pattern-overrides` bindings.
 
 **The measurement was taken on 10 September 2026, and it does not decide it.**

@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/diecieventi/system-markdown-alternate
  * Description:       Exposes a clean Markdown version of your posts (readable by LLMs, agents and technical tools) by appending .md to the permalink.
  * Version:           0.55.0
- * Requires at least: 6.1
+ * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Diecieventi Digital Marketing
  * Author URI:        https://diecieventi.com/

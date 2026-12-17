@@ -1,7 +1,7 @@
 === System Markdown Alternate ===
 Contributors: system4pc
 Tags: markdown, ai, llm, content negotiation, content discovery
-Requires at least: 6.1
+Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 0.55.0
@@ -205,6 +205,7 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 
 * **New: Cache Check, in a Diagnostics tab.** Paste a page address and the plugin checks, from your own server, whether visitors still receive the web page after Markdown has been requested at that address — the problem a cache that ignores `Vary` and `no-store` can cause. The standard check asks for Markdown at the page only after a cache has shown it serves its saved copy; the in-depth check always does, after you confirm, and reminds you to clear every cache afterwards. Five plain checks, the next step to take, and a report to copy for your host.
 * Nothing runs automatically, nothing is stored, and no setting changes. With the hit counter on, the check's Markdown requests are counted as bot traffic.
+* Requires WordPress 6.2 or newer (was 6.1).
 * Fixed: the Cache TTL field is wide enough to show its whole value (it read `8640` for the default `86400`).
 
 = 0.54.0 =
@@ -224,7 +225,7 @@ As above, the browser-like `-A` value matters: a WAF/CDN may block non-browser u
 == Upgrade Notice ==
 
 = 0.55.0 =
-New Diagnostics tab: a Cache Check that shows whether visitors still get the web page after Markdown is requested at its address. It runs only when you click it and stores nothing. Nothing to do after updating.
+New Diagnostics tab: a Cache Check that shows whether visitors still get the web page after Markdown is requested at its address. It runs only when you click it and stores nothing. Now requires WordPress 6.2.
 
 = 0.54.0 =
 The optional hit counter now splits requests by response type (full document, 304, HEAD, other) and labels non-bot requests "Other clients". Existing counts are kept; older days show as Unclassified. Nothing to do after updating.

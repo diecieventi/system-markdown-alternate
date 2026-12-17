@@ -50,11 +50,12 @@ It stops after the install and leaves the site on
 printing the command that removes it.
 
 `WP_IMAGE` swaps the WordPress image, for a run against the oldest version
-the plugin supports (WordPress 6.1 bundles Requests 1, whose exception class
-the retry guard must throw there):
+the plugin supports (6.2 since 0.55.0; the official images pair it with PHP
+8.0 at the oldest). `wordpress:6.1.1-php7.4-apache` is where the retry
+guard's Requests 1 fallback can be seen:
 
 ```bash
-WP_IMAGE=wordpress:6.1.1-php7.4-apache bash tests/cache-lab/run.sh
+WP_IMAGE=wordpress:6.2.2-php8.0-apache bash tests/cache-lab/run.sh
 ```
 
 ## What is in front of WordPress

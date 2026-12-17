@@ -1768,8 +1768,10 @@ decisions*; this section is only about where the open work is written down.
   of the running WordPress (`CacheCheckRetryGuard::exception_class()`):
   `Requests_Exception` on 6.1, `WpOrg\Requests\Exception` from 6.2. Throwing
   the one the running version lacks is a fatal error, seen as a `500` in the
-  lab on WordPress 6.1 / PHP 7.4 (`WP_IMAGE`) before the fix, so a change to
-  the transport is run against the minimum version too, not only the latest.
+  lab on WordPress 6.1 / PHP 7.4 (`WP_IMAGE`) before the fix. The minimum was
+  then raised to 6.2 in the same release; the fallback stays, because it costs
+  nothing and a hand-placed copy on 6.1 should fail softly. Run a change to the
+  transport against the minimum version too, not only the latest.
   Accepted and documented: the check's `.md` and
   negotiated requests are counted by the hit counter as bot traffic, and a
   signed phase state can be replayed until it expires (two minutes).
@@ -2420,7 +2422,7 @@ Two things about it are load-bearing:
 
 ## Code conventions
 
-- PHP `>= 7.4`, WP `>= 6.1`. No runtime dependencies beyond `league/html-to-markdown`.
+- PHP `>= 7.4`, WP `>= 6.2` (raised from 6.1 in `0.55.0`). No runtime dependencies beyond `league/html-to-markdown`.
 - Small, single-responsibility classes.
 - `defined('ABSPATH') || exit;` at the top of every PHP file.
 - Strict output escaping (especially the **YAML front matter**: quote strings,
@@ -2463,7 +2465,7 @@ Two things about it are load-bearing:
 - **Coding standards (PHPCS + WPCS)**: `composer phpcs` from the plugin folder;
   `composer phpcbf` auto-fixes the mechanical ones. Config in
   `system-markdown-alternate/phpcs.xml.dist` — `WordPress-Core` +
-  `WordPress-Extra` + `PHPCompatibilityWP` (target `7.4-`, min WP 6.1).
+  `WordPress-Extra` + `PHPCompatibilityWP` (target `7.4-`, min WP 6.2).
   Deliberately **not** enabled: `WordPress-Docs` (its mandatory `@param` tags
   are redundant with the native type declarations used here) and
   `WordPress.Files.FileName` (conflicts with PSR-4 class filenames). CI gates on
