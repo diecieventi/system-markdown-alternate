@@ -72,5 +72,8 @@ class Plugin {
 		// The admin panel is attached through admin_menu/admin_init, which fire only
 		// in the admin area, so no is_admin() guard is needed.
 		( new AdminSettings() )->boot();
+
+		// Diagnostics tab: the cache check (admin AJAX and settings-screen assets only).
+		( new CacheCheckAdmin() )->boot();
 	}
 }

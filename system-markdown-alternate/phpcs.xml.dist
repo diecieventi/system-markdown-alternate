@@ -95,7 +95,7 @@
 	</rule>
 
 	<!-- Flags usage of functions deprecated/unavailable in the supported WP range. -->
-	<config name="minimum_wp_version" value="6.1"/>
+	<config name="minimum_wp_version" value="6.2"/>
 
 	<!-- ─── PHP cross-version compatibility (7.4+) ───────────────────── -->
 

@@ -1,0 +1,77 @@
+# Cache Check lab: WordPress behind three cache layers, all local.
+#
+#   WordPress (the check) → codec :18095 → nginx :18097 → Varnish :18098 → nginx :18096 → Apache :80
+#
+# The codec simulates encodings and provider headers; Varnish honours Vary and
+# Cache-Control; the inner nginx has per-page caches, some of which ignore them.
+# The plugin is mounted read-only from this working tree (SYSMDA_PLUGIN_DIR to
+# point at a patched copy for the negative controls).
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: localdb
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  wp:
+    image: ${WP_IMAGE:-wordpress:7.2.0-php8.5-apache}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &env
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: localdb
+      WORDPRESS_DB_NAME: wordpress
+      # WP_DEBUG has to come from WORDPRESS_DEBUG: a define() in CONFIG_EXTRA is read too late.
+      WORDPRESS_DEBUG: "1"
+      WORDPRESS_CONFIG_EXTRA: "define('WP_DEBUG_LOG', true); define('WP_DEBUG_DISPLAY', false); define('DISABLE_WP_CRON', true); define('WP_HTTP_BLOCK_EXTERNAL', true);"
+    volumes:
+      - site:/var/www/html
+      - ${SYSMDA_PLUGIN_DIR:-../../system-markdown-alternate}:/var/www/html/wp-content/plugins/system-markdown-alternate:ro
+  proxy:
+    image: nginx:alpine
+    network_mode: service:wp
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  outer:
+    image: varnish:stable
+    network_mode: service:wp
+    depends_on: [proxy]
+    entrypoint: ["varnishd"]
+    command: ["-F", "-a", ":18098", "-f", "/etc/varnish/default.vcl", "-s", "malloc,48m", "-p", "default_ttl=20", "-p", "default_grace=0"]
+    volumes:
+      - ./outer.vcl:/etc/varnish/default.vcl:ro
+  codec:
+    image: node:24-alpine
+    network_mode: service:wp
+    volumes: ["./codec.cjs:/codec.cjs:ro"]
+    command: ["node", "/codec.cjs"]
+  # Optional: publishes the site on 127.0.0.1:18095 for a browser (profile "browser").
+  gate:
+    image: nginx:alpine
+    profiles: [browser]
+    networks: [default, local]
+    ports: ["127.0.0.1:18095:8080"]
+    volumes: ["./gate.conf:/etc/nginx/conf.d/default.conf:ro"]
+  cli:
+    image: wordpress:cli-2.12.0-php8.5
+    user: "33:33"
+    environment: *env
+    volumes:
+      - site:/var/www/html
+      - ${SYSMDA_PLUGIN_DIR:-../../system-markdown-alternate}:/var/www/html/wp-content/plugins/system-markdown-alternate:ro
+      - ./:/lab:ro
+    profiles: [tools]
+volumes:
+  site:
+networks:
+  local: {}
+  default:
+    internal: true

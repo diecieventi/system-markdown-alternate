@@ -41,7 +41,9 @@ Two consequences worth knowing:
   None of it reaches the Markdown.
 - **No HTTP request back to the site is involved.** The conversion runs
   in-process, so the output does not depend on the theme's markup, on CSS
-  selectors, or on the site being able to reach itself.
+  selectors, or on the site being able to reach itself. (The Cache Check below
+  is the one feature that does request the site, and only when an
+  administrator clicks it.)
 
 ## Features
 
@@ -130,6 +132,13 @@ Two consequences worth knowing:
   invalidated on post edits, plugin updates and settings changes.
 - **LiteSpeed compatibility**: no-cache signals on the negotiated responses,
   plus opt-in `.htaccess` rules for servers that ignore `Vary: Accept`.
+- **Cache Check** (Diagnostics tab): on an administrator's click, eight
+  anonymous requests from the server to one of its own pages show whether
+  visitors still receive HTML after Markdown was requested at that address,
+  and which cache layer answered. A standard check that requests Markdown at
+  the page only after a cache showed reuse, and an in-depth one behind
+  explicit consent. Stores nothing; tested in a Docker lab
+  (`tests/cache-lab/`).
 - Optional **hit counter** (off by default): aggregate daily totals of the
   Markdown requests that reach the plugin, split bot vs other clients and by
   response type (full document, `304`, `HEAD`, other methods), with a further
@@ -196,7 +205,7 @@ crawlers that cannot pin a version, the hooks by code that can.
 
 ## Requirements
 
-- WordPress ≥ 6.1
+- WordPress ≥ 6.2
 - PHP ≥ 7.4
 
 ## Repository structure
@@ -212,12 +221,14 @@ crawlers that cannot pin a version, the hooks by code that can.
 │   ├── staging-acceptance.md     ← real-WordPress release checklist
 │   ├── cache-infrastructure-notes.md
 │   ├── exclusion-scanner-plan.md
+│   ├── cache-check-plan.md
 │   └── page-builders-plan.md
 ├── documentation/                ← user documentation site (Astro Starlight, not shipped)
 ├── LICENSE                       ← GPL-2.0
 ├── .github/workflows/ci.yml      ← CI: php -l + tests on PHP 7.4/8.4/8.5
 ├── .wordpress-org/               ← wordpress.org listing assets (icon, banners, Playground preview blueprint)
 ├── bin/build.sh                  ← builds DIST/system-markdown-alternate.zip
+├── tests/cache-lab/              ← Docker lab for the Cache Check (not shipped)
 ├── DIST/                         ← build output of bin/build.sh (not versioned)
 └── system-markdown-alternate/    ← the plugin
     ├── system-markdown-alternate.php

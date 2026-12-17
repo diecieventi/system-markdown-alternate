@@ -11,7 +11,7 @@ The plugin ships **inactive**: until you enable at least one content type, no `.
 
 Install from the WordPress plugin directory, or upload the zip under **Plugins → Add New → Upload Plugin**. The package bundles its one dependency, so nothing else is required on the server.
 
-Requirements: WordPress 6.1 or newer, PHP 7.4 or newer.
+Requirements: WordPress 6.2 or newer, PHP 7.4 or newer.
 
 ## 2. Enable a content type
 

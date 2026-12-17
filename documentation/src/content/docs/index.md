@@ -40,7 +40,7 @@ No second copy of your content, no build step, no change to the HTML page. The M
 - **[The `.md` endpoint](/endpoints/the-md-endpoint/)** — two ways to ask for Markdown, and the HTTP contract behind them
 - **[Shortcodes](/shortcodes/md-url/)** — link to, download, or let readers copy the Markdown
 - **[Extending with filters](/developers/extending-with-filters/)** — thirty-two documented hooks
-- **[Troubleshooting](/troubleshooting/nothing-served-at-the-md-url/)** — when nothing is served, or a cache answers first
+- **[Troubleshooting](/troubleshooting/nothing-served-at-the-md-url/)** — when nothing is served, a cache answers first, or you want to [check your page cache](/troubleshooting/cache-check/)
 
 ## It creates no SEO risk
 

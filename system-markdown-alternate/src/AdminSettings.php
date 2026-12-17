@@ -1234,7 +1234,7 @@ class AdminSettings {
 	public function field_cache_ttl(): void {
 		$v = get_option( 'sysmda_cache_ttl' );
 		$v = false !== $v ? (int) $v : DAY_IN_SECONDS;
-		echo '<input type="number" min="0" step="1" name="sysmda_cache_ttl" value="' . esc_attr( $v ) . '" class="small-text" /> ' . esc_html__( 'seconds', 'system-markdown-alternate' );
+		echo '<input type="number" min="0" step="1" name="sysmda_cache_ttl" value="' . esc_attr( $v ) . '" class="small-text sysmda-input-seconds" /> ' . esc_html__( 'seconds', 'system-markdown-alternate' );
 		echo '<p class="description">' . esc_html__( '0 = cache disabled. Default: 86400 (24 hours).', 'system-markdown-alternate' ) . '</p>';
 	}
 
@@ -1610,6 +1610,7 @@ class AdminSettings {
 							);
 							++$i;
 						}
+						CacheCheckAdmin::render_tab_link();
 						?>
 					</nav>
 				<?php endif; ?>
@@ -1645,6 +1646,11 @@ class AdminSettings {
 					</main>
 				</div>
 			</form>
+			<?php
+			// Outside the form on purpose: Enter in the check's address field
+			// must not submit the settings (see CacheCheckAdmin).
+			CacheCheckAdmin::render_panel();
+			?>
 		</div>
 		<?php
 	}

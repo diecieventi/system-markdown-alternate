@@ -24,4 +24,7 @@ node_modules/
 # repository is read by nothing and can only fall behind the source.
 /DIST/
 
+# Cache Check lab results (tests/cache-lab/run.sh)
+/tests/cache-lab/out/
+
 # NOTE: composer.lock is intentionally versioned for reproducible builds.
